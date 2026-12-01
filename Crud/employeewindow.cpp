@@ -13,6 +13,7 @@
 #include "LogoAnimation.h"
 #include "TransitionAnimation.h"
 #include "reviewboard.h"
+#include "adminassistant.h"
 #include "icons.h"
 #include <QButtonGroup>
 #include <QCloseEvent>
@@ -143,6 +144,19 @@ EmployeeWindow::EmployeeWindow(ActivityStore &store, bool demo, QWidget *parent)
     });
     MorphOverlay::breathe();
     ui->contentLayout->addWidget(pages);
+    if (employeeModule->ready()) {
+        auto *assistant = new AdminAssistant(store, employeeModule->repository(), ui->content);
+        assistant->assignTask = board->assignHandler;
+        assistant->reviewTask = [this](const WorkTask &task, bool accept, int rating, const QString &feedback) {
+            return board->review(task, accept, rating, feedback);
+        };
+        assistant->sessionsToday = [this] {
+            return board->sessionsToday();
+        };
+        assistant->refreshed = [this] {
+            employeeModule->refresh();
+        };
+    }
     MorphOverlay::breathe();
     auto *logout = new QPushButton(QStringLiteral("  Déconnexion"), this);
     logout->setProperty("nav", true);

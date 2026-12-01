@@ -52,6 +52,7 @@ SOURCES += \
     Extras/Interface/errorbanner.cpp \
     Extras/Interface/logindialog.cpp \
     Extras/Interface/polish.cpp \
+    Extras/Interface/adminassistant.cpp \
     Extras/Outils/companysimulator.cpp \
     Extras/Outils/oraclecheck.cpp \
     Extras/Outils/oraclemodulecheck.cpp
@@ -94,6 +95,7 @@ HEADERS += \
     Extras/Interface/icons.h \
     Extras/Interface/logindialog.h \
     Extras/Interface/polish.h \
+    Extras/Interface/adminassistant.h \
     Extras/Interface/sound.h \
     Extras/Interface/uihelpers.h \
     Extras/Outils/companysimulator.h \

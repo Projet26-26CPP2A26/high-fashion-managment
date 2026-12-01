@@ -161,10 +161,9 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
         emit passed(id, arrival);
         emit attendanceChanged();
     });
-    connect(&m_service, &BadgeService::refused, this, [this](const QString &uid) {
+    connect(&m_service, &BadgeService::refused, this, [this](const QString &) {
         m_store.addEntry(
-            QString(), QStringLiteral("Badge inconnu"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"),
-            BadgeService::cardName(uid));
+            QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"));
         m_refusals->reload();
     });
     connect(&m_service, &BadgeService::changed, this, &BadgePage::refresh);
@@ -264,8 +263,8 @@ void BadgePage::enter()
     if (m_store.setting(QStringLiteral("scans_imported")).isEmpty()) {
         const QVector<BadgeScan> old = m_service.scans();
         for (auto it = old.rbegin(); it != old.rend(); ++it) {
-            m_store.addEntry(QString(), it->name.isEmpty() ? QStringLiteral("Badge inconnu") : it->name,
-                QStringLiteral("BADGE"), it->kind, it->name.isEmpty() ? it->uid : QString(), it->at);
+            m_store.addEntry(QString(), it->name.isEmpty() ? QStringLiteral("Test accès non autorisé") : it->name,
+                QStringLiteral("BADGE"), it->kind, QString(), it->at);
         }
         m_store.saveSetting(QStringLiteral("scans_imported"), QStringLiteral("1"));
     }

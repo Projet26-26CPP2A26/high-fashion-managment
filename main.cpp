@@ -176,7 +176,7 @@ int main(int argc, char *argv[])
             out.name = people.findEmployee(out.employeeId).name();
         } else if (out.reply != "ERR") {
             store.addEntry(
-                QString(), QStringLiteral("Badge inconnu"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"), BadgeService::cardName(uid));
+                QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"));
         }
         return out;
     };
@@ -302,8 +302,8 @@ int main(int argc, char *argv[])
                         d->leaveByBadge();
                     });
                 } else if (reply.startsWith("NO;")) {
-                    store.addEntry(QString(), QStringLiteral("Badge inconnu"), QStringLiteral("BADGE"),
-                        QStringLiteral("REFUSE"), BadgeService::cardName(uid));
+                    store.addEntry(QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"),
+                        QStringLiteral("REFUSE"));
                 }
                 return reply;
             };

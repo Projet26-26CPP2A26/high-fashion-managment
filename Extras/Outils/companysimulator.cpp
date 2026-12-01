@@ -324,10 +324,9 @@ void CompanySimulator::traffic(const QDateTime &now)
     if (full >= 0.7 && m_refusal.isValid() && m_refusal.secsTo(now) > 240 && rng->bounded(5) == 0) {
         m_refusal = now;
         const bool office = rng->bounded(2);
-        m_store.addEntry(QString(), office ? QStringLiteral("Badge inconnu") : QStringLiteral("Identifiant refusé"),
+        m_store.addEntry(QString(), office ? QStringLiteral("Test accès non autorisé") : QStringLiteral("Identifiant refusé"),
             office ? QStringLiteral("BADGE") : QStringLiteral("LIGNE"), QStringLiteral("REFUSE"),
-            office ? QString::number(quint32(rng->generate()), 16).toUpper().rightJustified(8, '0')
-                   : QStringLiteral("stagiaire"));
+            office ? QString() : QStringLiteral("stagiaire"));
         return;
     }
     if (!m_refusal.isValid()) {

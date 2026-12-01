@@ -283,9 +283,9 @@ void LoginDialog::showBadge(bool on)
         if (!m_listed && badgeList) {
             m_badges->clear();
             for (const auto &b : badgeList()) {
-                m_badges->addItem(b.second + QStringLiteral(" · ") + BadgeService::cardName(b.first), b.first);
+                m_badges->addItem(BadgeService::cardName(b.first), b.first);
             }
-            m_badges->addItem(QStringLiteral("Badge inconnu · 0BADBAD0"), QStringLiteral("0BADBAD0"));
+            m_badges->addItem(QStringLiteral("Test accès non autorisé"), QStringLiteral("0BADBAD0"));
             m_listed = true;
         }
     }
