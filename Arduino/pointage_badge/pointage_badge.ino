@@ -1,15 +1,18 @@
 #define SIMULATION 0
 
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ILI9341.h>
 #include <Servo.h>
 #if !SIMULATION
-#include <SPI.h>
 #include <MFRC522.h>
 #endif
 
 const byte PIN_SS = 10;
 const byte PIN_RST = 9;
+const byte PIN_TFT_CS = 7;
+const byte PIN_TFT_DC = 5;
+const byte PIN_TFT_RST = A0;
 const byte PIN_BUZZER = 8;
 const byte PIN_SERVO = 6;
 const byte PIN_BOUTONS[3] = {2, 3, 4};
@@ -27,12 +30,35 @@ public:
     unsigned int suivante;
 };
 
+constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b)
+{
+    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+}
+
+const uint16_t FOND = rgb(27, 27, 29);
+const uint16_t CARTE = rgb(35, 35, 38);
+const uint16_t OR = rgb(226, 207, 159);
+const uint16_t VERT = rgb(127, 192, 138);
+const uint16_t ROUGE = rgb(217, 100, 90);
+const uint16_t AMBRE = rgb(224, 164, 88);
+const uint16_t GRIS = rgb(143, 140, 134);
+const uint16_t BLANC = rgb(243, 240, 234);
+const uint16_t SOMBRE = rgb(70, 68, 64);
+
+const byte ICONE_BADGE = 0;
+const byte ICONE_ATTENTE = 1;
+const byte ICONE_VALIDE = 2;
+const byte ICONE_REFUS = 3;
+const byte ICONE_DEJA = 4;
+const int ICONE_X = 62;
+const int ICONE_Y = 126;
+
 const Note SON_ARRIVEE[] = {{659, 45, 75}, {988, 70, 0}};
 const Note SON_DEPART[] = {{988, 45, 75}, {659, 70, 0}};
 const Note SON_REFUS[] = {{330, 60, 110}, {330, 80, 0}};
 const Note SON_DEJA[] = {{659, 45, 0}};
 
-LiquidCrystal_I2C lcd(0x27, 16, 2);
+Adafruit_ILI9341 ecranTft(PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);
 Servo porte;
 #if !SIMULATION
 MFRC522 lecteur(PIN_SS, PIN_RST);
@@ -50,19 +76,109 @@ unsigned long debutMessage = 0;
 const Note *melodie = NULL;
 byte notesRestantes = 0;
 unsigned long prochaineNote = 0;
+byte phase = 0;
+unsigned long prochainPoint = 0;
 
-void afficher(const char *haut, const char *bas)
+void ecrire(const char *texte, int y, byte taille, uint16_t couleur)
 {
-    lcd.clear();
-    lcd.setCursor(0, 0);
-    lcd.print(haut);
-    lcd.setCursor(0, 1);
-    lcd.print(bas);
+    while (taille > 1 && strlen(texte) * 6 * taille > 192) {
+        taille--;
+    }
+    ecranTft.setTextSize(taille);
+    ecranTft.setTextColor(couleur);
+    ecranTft.setCursor(104, y);
+    ecranTft.print(texte);
+}
+
+void trait(int x0, int y0, int x1, int y1, uint16_t couleur)
+{
+    for (int e = -1; e <= 1; e++) {
+        ecranTft.drawLine(x0, y0 + e, x1, y1 + e, couleur);
+    }
+}
+
+void icone(byte type, uint16_t accent)
+{
+    const int x = ICONE_X;
+    const int y = ICONE_Y;
+    ecranTft.fillCircle(x, y, 28, FOND);
+    ecranTft.drawCircle(x, y, 28, accent);
+    ecranTft.drawCircle(x, y, 27, accent);
+    if (type == ICONE_BADGE) {
+        ecranTft.drawRoundRect(x - 14, y - 10, 28, 20, 3, accent);
+        ecranTft.fillRoundRect(x - 10, y - 5, 8, 7, 1, accent);
+        ecranTft.drawFastHLine(x + 1, y - 3, 9, accent);
+        ecranTft.drawFastHLine(x + 1, y + 1, 6, accent);
+        ecranTft.drawFastHLine(x - 10, y + 6, 20, accent);
+    } else if (type == ICONE_VALIDE) {
+        trait(x - 12, y, x - 4, y + 8, accent);
+        trait(x - 4, y + 8, x + 12, y - 8, accent);
+    } else if (type == ICONE_REFUS) {
+        trait(x - 10, y - 10, x + 10, y + 10, accent);
+        trait(x + 10, y - 10, x - 10, y + 10, accent);
+    } else if (type == ICONE_DEJA) {
+        ecranTft.drawCircle(x, y, 13, accent);
+        ecranTft.drawCircle(x, y, 12, accent);
+        trait(x, y, x, y - 8, accent);
+        trait(x, y, x + 7, y + 4, accent);
+    }
+}
+
+void points()
+{
+    for (byte i = 0; i < 3; i++) {
+        ecranTft.fillCircle(ICONE_X - 12 + i * 12, ICONE_Y, 4, i == phase ? OR : SOMBRE);
+    }
+    phase = (phase + 1) % 3;
+    prochainPoint = millis() + 220;
+}
+
+void cadre()
+{
+    ecranTft.fillScreen(FOND);
+    ecranTft.setTextSize(3);
+    ecranTft.setTextColor(OR);
+    ecranTft.setCursor(16, 14);
+    ecranTft.print("AUREA");
+    ecranTft.setTextSize(1);
+    ecranTft.setTextColor(GRIS);
+    ecranTft.setCursor(116, 24);
+    ecranTft.print("Atelier Velora");
+    ecranTft.drawFastHLine(16, 48, 288, OR);
+}
+
+void etatPorte()
+{
+    const uint16_t couleur = porteOuverte ? VERT : GRIS;
+    ecranTft.fillRect(0, 202, 320, 38, FOND);
+    ecranTft.drawRoundRect(porteOuverte ? 22 : 18, 206, 10, 14, 5, couleur);
+    ecranTft.fillRoundRect(16, 214, 14, 12, 2, couleur);
+    ecranTft.setTextSize(2);
+    ecranTft.setTextColor(couleur);
+    ecranTft.setCursor(40, 212);
+    ecranTft.print(porteOuverte ? "Porte ouverte" : "Porte fermee");
+    ecranTft.fillCircle(222, 219, 3, VERT);
+    ecranTft.setTextSize(1);
+    ecranTft.setTextColor(GRIS);
+    ecranTft.setCursor(232, 216);
+    ecranTft.print("Lecteur RFID");
+}
+
+void afficher(uint16_t accent, byte type, const char *titre, const char *nom, const char *info)
+{
+    ecranTft.fillRoundRect(16, 60, 288, 132, 12, CARTE);
+    ecranTft.drawRoundRect(16, 60, 288, 132, 12, accent);
+    ecranTft.fillRect(40, 60, 240, 3, accent);
+    icone(type, accent);
+    ecrire(titre, 84, 2, accent);
+    ecrire(nom, 108, 3, BLANC);
+    ecrire(info, 146, 2, GRIS);
+    etatPorte();
 }
 
 void accueil()
 {
-    afficher("AUREA Atelier", "Passez le badge");
+    afficher(OR, ICONE_BADGE, "POINTAGE", "Bonjour", "Badge au lecteur");
     messageAffiche = false;
 }
 
@@ -81,9 +197,9 @@ void ouvrir()
     porteOuverte = true;
 }
 
-void message(const char *haut, const char *bas)
+void message(uint16_t accent, byte type, const char *titre, const char *nom, const char *info)
 {
-    afficher(haut, bas);
+    afficher(accent, type, titre, nom, info);
     messageAffiche = true;
     debutMessage = millis();
 }
@@ -106,11 +222,11 @@ void jouerNotes()
     notesRestantes--;
 }
 
-void refuser(const char *haut, const char *bas)
+void refuser(const char *titre, const char *nom, const char *info)
 {
     fermer();
     jouer(SON_REFUS, 2);
-    message(haut, bas);
+    message(ROUGE, ICONE_REFUS, titre, nom, info);
 }
 
 void traiter(char *texte)
@@ -121,29 +237,24 @@ void traiter(char *texte)
     if (type == NULL || !attente) {
         return;
     }
-    char haut[17];
-    char bas[17];
+    char detail[24];
     if (strcmp(type, "IN") == 0) {
-        snprintf(haut, sizeof(haut), "Bonjour %s", nom ? nom : "");
-        snprintf(bas, sizeof(bas), "Arrivee %s", info ? info : "");
+        snprintf(detail, sizeof(detail), "Arrivee a %s", info ? info : "");
         jouer(SON_ARRIVEE, 2);
         ouvrir();
-        message(haut, bas);
+        message(VERT, ICONE_VALIDE, "BIENVENUE", nom ? nom : "", detail);
     } else if (strcmp(type, "OUT") == 0) {
-        snprintf(haut, sizeof(haut), "A bientot %s", nom ? nom : "");
-        snprintf(bas, sizeof(bas), "Travail %s", info ? info : "");
+        snprintf(detail, sizeof(detail), "Travail %s", info ? info : "");
         jouer(SON_DEPART, 2);
         ouvrir();
-        message(haut, bas);
+        message(OR, ICONE_VALIDE, "A BIENTOT", nom ? nom : "", detail);
     } else if (strcmp(type, "WAIT") == 0) {
-        snprintf(haut, sizeof(haut), "%s", nom ? nom : "");
         jouer(SON_DEJA, 1);
-        message(haut, "Deja enregistre");
+        message(AMBRE, ICONE_DEJA, "DEJA ENREGISTRE", nom ? nom : "", "Deja pointe");
     } else if (strcmp(type, "NO") == 0) {
-        snprintf(bas, sizeof(bas), "%s", nom ? nom : "");
-        refuser("Acces refuse", bas);
+        refuser("ACCES REFUSE", nom ? nom : "Badge inconnu", "Voir l'accueil");
     } else if (strcmp(type, "ERR") == 0) {
-        refuser("Base de donnees", "indisponible");
+        refuser("BASE HORS LIGNE", "Erreur", "Reessayez");
     } else {
         return;
     }
@@ -157,7 +268,8 @@ void envoyer(const char *uid)
     attente = true;
     debutAttente = millis();
     messageAffiche = false;
-    afficher("Verification...", uid);
+    afficher(OR, ICONE_ATTENTE, "VERIFICATION", "Un instant", "Lecture du badge");
+    points();
 }
 
 void lireOrdinateur()
@@ -215,10 +327,13 @@ void setup()
 {
     Serial.begin(9600);
     pinMode(PIN_BUZZER, OUTPUT);
+    pinMode(PIN_SS, OUTPUT);
+    digitalWrite(PIN_SS, HIGH);
     porte.attach(PIN_SERVO);
     porte.write(PORTE_FERMEE);
-    lcd.init();
-    lcd.backlight();
+    ecranTft.begin();
+    ecranTft.setRotation(1);
+    cadre();
 #if SIMULATION
     for (byte i = 0; i < 3; i++) {
         pinMode(PIN_BOUTONS[i], INPUT_PULLUP);
@@ -235,9 +350,12 @@ void loop()
 {
     jouerNotes();
     lireOrdinateur();
+    if (attente && (long)(millis() - prochainPoint) >= 0) {
+        points();
+    }
     if (attente && millis() - debutAttente >= DELAI_REPONSE) {
         attente = false;
-        refuser("PC non connecte", "Reessayez");
+        refuser("PC NON CONNECTE", "Hors ligne", "Reessayez");
     }
     if (messageAffiche && millis() - debutMessage >= DUREE_MESSAGE) {
         fermer();

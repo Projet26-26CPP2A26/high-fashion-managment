@@ -13,6 +13,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSerialPortInfo>
 #include <QTableWidget>
 #include <QTimer>
@@ -96,16 +97,30 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     auto *buttons = new QHBoxLayout;
     m_hint = label(QString(), "muted");
     m_hint->setWordWrap(true);
-    buttons->addWidget(m_hint, 1);
+    m_hint->hide();
+    buttons->addStretch();
     buttons->addWidget(releaseButton);
     buttons->addWidget(assignButton);
     assignBox->addWidget(m_people);
     assignBox->addLayout(uidRow);
     assignBox->addLayout(buttons);
+    assignBox->addWidget(m_hint);
     m_cards << card(assignBox);
-    left->addWidget(m_cards.last());
+    QWidget *assignCard = m_cards.last();
     left->addStretch();
-    root->addLayout(left, 2);
+    left->setContentsMargins(0, 0, 8, 0);
+    auto *leftHost = new QWidget;
+    leftHost->setObjectName("badgeColumn");
+    leftHost->setStyleSheet(QStringLiteral("QWidget#badgeColumn { background: transparent; }"));
+    leftHost->setLayout(left);
+    auto *scroller = new QScrollArea;
+    scroller->setWidget(leftHost);
+    scroller->setWidgetResizable(true);
+    scroller->setFrameShape(QFrame::NoFrame);
+    scroller->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroller->viewport()->setAutoFillBackground(false);
+    scroller->setMinimumWidth(460);
+    root->addWidget(scroller, 2);
 
     auto *right = new QVBoxLayout;
     right->setSpacing(14);
@@ -124,6 +139,7 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
         counts->addWidget(m_cards.last());
     }
     right->addLayout(counts);
+    right->addWidget(assignCard);
     auto *holdersBox = new QVBoxLayout;
     holdersBox->setSpacing(9);
     holdersBox->addWidget(label(QStringLiteral("Titulaires"), "section"));
@@ -243,6 +259,7 @@ QHash<int, bool> BadgePage::holders()
 void BadgePage::report(bool ok, const QString &text)
 {
     m_hint->setText(text);
+    m_hint->setVisible(!text.isEmpty());
     m_hint->setStyleSheet(ok ? "color:#7fc08a" : "color:#f0b9bb");
     if (!isVisible()) {
         return;
