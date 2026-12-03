@@ -42,7 +42,8 @@ VirtualBoard::VirtualBoard(QWidget *parent)
     : QWidget(parent)
 {
     m_timer = new QTimer(this);
-    setFixedHeight(296);
+    setMinimumHeight(262);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     home();
     m_badges = new QComboBox;
     auto *button = new QPushButton(QStringLiteral("Passer le badge"));
@@ -51,10 +52,10 @@ VirtualBoard::VirtualBoard(QWidget *parent)
     auto *row = new QHBoxLayout;
     row->addWidget(m_badges, 1);
     row->addWidget(button);
-    auto *box = new QVBoxLayout(this);
-    box->setContentsMargins(0, 0, 0, 0);
-    box->addStretch();
-    box->addLayout(row);
+    m_box = new QVBoxLayout(this);
+    m_box->setContentsMargins(0, 0, 0, 0);
+    m_box->addStretch();
+    m_box->addLayout(row);
     connect(button, &QPushButton::clicked, this, [this] {
         if (m_mode == Checking) {
             return;
@@ -171,8 +172,19 @@ void VirtualBoard::reply(const QString &line, bool sound)
 
 QRectF VirtualBoard::module() const
 {
-    const double w = std::clamp(width() - 132.0, 200.0, 300.0);
-    return QRectF(6, 6, w, (w - 28) * 0.75 + 34);
+    double w = std::clamp((height() - 88.0) / 0.75 + 28, 200.0, 460.0);
+    while (w > 200 && w + 18 + 100 * ((w - 28) * 0.75 + 34) / 216 > width()) {
+        w -= 4;
+    }
+    return QRectF(6, 6 + m_lift, w, (w - 28) * 0.75 + 34);
+}
+
+void VirtualBoard::resizeEvent(QResizeEvent *event)
+{
+    m_lift = 0;
+    m_lift = std::max(0.0, (height() - module().height() - 58) / 2);
+    m_box->setContentsMargins(0, 0, 0, int(m_lift));
+    QWidget::resizeEvent(event);
 }
 
 void VirtualBoard::paintEvent(QPaintEvent *)
@@ -180,6 +192,7 @@ void VirtualBoard::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     m_row = module().right() + 18;
+    m_scale = module().height() / 216;
     paintModule(p);
     paintDoor(p);
     paintReader(p, m_mode ? m_accent : Gold);
@@ -328,7 +341,10 @@ void VirtualBoard::paintTft(QPainter &p, const QRectF &screen)
 
 void VirtualBoard::paintDoor(QPainter &p)
 {
-    const QRectF frame(m_row, 6, 84, 104);
+    p.save();
+    p.translate(m_row, m_lift);
+    p.scale(m_scale, m_scale);
+    const QRectF frame(0, 6, 84, 90);
     const double open = std::clamp(m_door.value(), 0.0, 1.0), w = 72 * (1 - 0.68 * open), skew = 12 * open;
     p.setPen(QPen(QColor("#6b5f43"), 2));
     p.setBrush(QColor("#121214"));
@@ -355,11 +371,16 @@ void VirtualBoard::paintDoor(QPainter &p)
     p.setPen(QColor("#8f8c86"));
     p.drawText(QRectF(frame.left(), frame.bottom() + 2, frame.width(), 16), Qt::AlignCenter,
         QStringLiteral("Servo · porte"));
+    p.restore();
 }
 
 void VirtualBoard::paintReader(QPainter &p, const QColor &tone)
 {
-    const QRectF box(m_row + 4, 140, 76, 48);
+    p.save();
+    p.translate(m_row, m_lift);
+    p.scale(m_scale, m_scale);
+    const double room = (width() - m_row) / m_scale;
+    const QRectF box(4, 122, 76, 40);
     const double life = m_life.elapsed() / 1000.0, ms = m_clock.isValid() ? m_clock.elapsed() : 0;
     const bool answered = m_mode && m_mode != Checking;
     if (answered) {
@@ -389,17 +410,18 @@ void VirtualBoard::paintReader(QPainter &p, const QColor &tone)
     small.setPointSizeF(8.5);
     p.setFont(small);
     p.setPen(QColor("#8f8c86"));
-    p.drawText(QRectF(m_row, 194, width() - m_row - 4, 18), Qt::AlignVCenter, QStringLiteral("Lecteur RC522"));
+    p.drawText(QRectF(0, 166, room - 4, 18), Qt::AlignVCenter, QStringLiteral("Lecteur RC522"));
     p.setPen(Qt::NoPen);
     p.setBrush(m_mode ? tone : QColor("#77746e"));
-    p.drawEllipse(QPointF(m_row + 4, 222), 3, 3);
+    p.drawEllipse(QPointF(4, 194), 3, 3);
     p.setPen(m_mode ? tone : QColor("#8f8c86"));
     const QString text = m_mode == Accepted ? QStringLiteral("Porte ouverte")
         : m_mode == Refused                 ? QStringLiteral("Accès refusé")
         : m_mode == Known                   ? QStringLiteral("Déjà enregistré")
         : m_mode == Checking                ? QStringLiteral("Lecture du badge")
                                             : QStringLiteral("En attente");
-    p.drawText(QRectF(m_row + 13, 212, width() - m_row - 17, 20), Qt::AlignVCenter, text);
+    p.drawText(QRectF(13, 184, room - 17, 20), Qt::AlignVCenter, text);
+    p.restore();
 }
 
 void VirtualBoard::paintCard(QPainter &p)
@@ -408,9 +430,11 @@ void VirtualBoard::paintCard(QPainter &p)
     if (go < 0.01) {
         return;
     }
-    const QPointF from(m_row + 70, 150), to(m_row + 13, 145);
+    const QPointF from(70, 128), to(13, 123);
     const QPointF at = from + (to - from) * go - QPointF(0, std::sin(go * 3.1416) * 8);
     p.save();
+    p.translate(m_row, m_lift);
+    p.scale(m_scale, m_scale);
     p.setOpacity(std::min(1.0, go * 3));
     p.translate(at + QPointF(29, 19));
     p.rotate(-7 * std::sin(go * 3.1416));

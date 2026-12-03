@@ -9,6 +9,7 @@
 
 class QComboBox;
 class QTimer;
+class QVBoxLayout;
 class QPainter;
 
 class VirtualBoard : public QWidget {
@@ -21,6 +22,7 @@ public:
 
 protected:
     void paintEvent(QPaintEvent *) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     enum Mode { Idle, Accepted, Refused, Known, Checking };
@@ -40,7 +42,8 @@ private:
     QString m_title, m_name, m_info;
     QColor m_accent;
     Glyph m_glyph = BadgeGlyph;
-    double m_row = 0;
+    double m_row = 0, m_scale = 1, m_lift = 0;
+    QVBoxLayout *m_box;
     Mode m_mode = Idle;
     Motion::Tween m_door, m_card, m_text, m_tone;
     QElapsedTimer m_clock, m_life;

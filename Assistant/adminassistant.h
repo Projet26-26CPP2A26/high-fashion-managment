@@ -66,6 +66,8 @@ private:
     QString context();
     QString database();
     QString dashboard();
+    static QString tidy(const QString &text);
+    static void repolish(QWidget *w);
 
     ActivityStore &store;
     EmployeeRepository &people;

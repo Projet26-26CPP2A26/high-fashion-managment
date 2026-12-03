@@ -4,11 +4,16 @@ QMAKE_CXXFLAGS_DEBUG += -O1
 TEMPLATE = app
 TARGET = AureaEmployes
 
-INCLUDEPATH += Crud Metier Arduino Animations Suivi/Donnees Suivi/Employe Suivi/Responsable Extras/Interface Extras/Outils
+INCLUDEPATH += Assistant Crud Metier Arduino Animations Suivi/Donnees Suivi/Employe Suivi/Responsable Extras/Interface Extras/Outils
 win32: LIBS += -luser32 -ldwmapi -lole32 -luuid
 
 SOURCES += \
     main.cpp \
+    Assistant/adminassistant.cpp \
+    Assistant/assistantactions.cpp \
+    Assistant/assistantchat.cpp \
+    Assistant/assistantdata.cpp \
+    Assistant/assistanttext.cpp \
     Crud/crud_interface.cpp \
     Crud/employee.cpp \
     Crud/employeemodule.cpp \
@@ -52,12 +57,13 @@ SOURCES += \
     Extras/Interface/errorbanner.cpp \
     Extras/Interface/logindialog.cpp \
     Extras/Interface/polish.cpp \
-    Extras/Interface/adminassistant.cpp \
     Extras/Outils/companysimulator.cpp \
     Extras/Outils/oraclecheck.cpp \
     Extras/Outils/oraclemodulecheck.cpp
 
 HEADERS += \
+    Assistant/adminassistant.h \
+    Assistant/assistanttext.h \
     Crud/employee.h \
     Crud/employeemodule.h \
     Crud/employeerepository.h \
@@ -95,7 +101,6 @@ HEADERS += \
     Extras/Interface/icons.h \
     Extras/Interface/logindialog.h \
     Extras/Interface/polish.h \
-    Extras/Interface/adminassistant.h \
     Extras/Interface/sound.h \
     Extras/Interface/uihelpers.h \
     Extras/Outils/companysimulator.h \

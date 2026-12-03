@@ -52,13 +52,14 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
 
     auto *link = new QVBoxLayout;
     link->setSpacing(9);
-    link->addWidget(label(QStringLiteral("Carte Arduino (USB)"), "section"));
     m_state = label(QStringLiteral("Non connectée"), "muted");
     m_light = new LinkLight;
     auto *stateRow = new QHBoxLayout;
     stateRow->setSpacing(6);
+    stateRow->addWidget(label(QStringLiteral("Carte Arduino (USB)"), "section"));
+    stateRow->addStretch();
     stateRow->addWidget(m_light);
-    stateRow->addWidget(m_state, 1);
+    stateRow->addWidget(m_state);
     link->addLayout(stateRow);
     m_ports = new QComboBox;
     auto *reload = new QPushButton(QStringLiteral("Actualiser"));
@@ -73,11 +74,12 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     left->addWidget(m_cards.last());
 
     auto *virtualBox = new QVBoxLayout;
+    virtualBox->setSpacing(9);
     virtualBox->addWidget(label(QStringLiteral("Carte virtuelle (sans matériel)"), "section"));
     m_board = new VirtualBoard;
-    virtualBox->addWidget(m_board);
+    virtualBox->addWidget(m_board, 1);
     m_cards << card(virtualBox);
-    left->addWidget(m_cards.last());
+    left->addWidget(m_cards.last(), 1);
 
     auto *assignBox = new QVBoxLayout;
     assignBox->setSpacing(9);
@@ -91,23 +93,22 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     assignButton->setProperty("primary", true);
     auto *releaseButton = new QPushButton(QStringLiteral("Retirer"));
     releaseButton->setProperty("danger", true);
-    auto *uidRow = new QHBoxLayout;
-    uidRow->addWidget(m_uid, 1);
-    uidRow->addWidget(last);
+    auto *fields = new QHBoxLayout;
+    fields->addWidget(m_people, 1);
+    fields->addWidget(m_uid, 1);
     auto *buttons = new QHBoxLayout;
     m_hint = label(QString(), "muted");
     m_hint->setWordWrap(true);
     m_hint->hide();
+    buttons->addWidget(last);
     buttons->addStretch();
     buttons->addWidget(releaseButton);
     buttons->addWidget(assignButton);
-    assignBox->addWidget(m_people);
-    assignBox->addLayout(uidRow);
+    assignBox->addLayout(fields);
     assignBox->addLayout(buttons);
     assignBox->addWidget(m_hint);
     m_cards << card(assignBox);
-    QWidget *assignCard = m_cards.last();
-    left->addStretch();
+    left->addWidget(m_cards.last());
     left->setContentsMargins(0, 0, 8, 0);
     auto *leftHost = new QWidget;
     leftHost->setObjectName("badgeColumn");
@@ -139,7 +140,6 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
         counts->addWidget(m_cards.last());
     }
     right->addLayout(counts);
-    right->addWidget(assignCard);
     auto *holdersBox = new QVBoxLayout;
     holdersBox->setSpacing(9);
     holdersBox->addWidget(label(QStringLiteral("Titulaires"), "section"));
