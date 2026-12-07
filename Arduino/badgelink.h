@@ -29,13 +29,18 @@ public:
     void connectWokwi();
     void disconnectLink();
     void startAuto();
+    void send(const QString &line);
+    static QString arduinoPort();
+    void sendWhenReady(const QString &line);
 
 signals:
     void stateChanged();
+    void answered(const QString &reply);
 
 private:
     explicit BadgeLink(QObject *parent);
     void readNetwork();
+    void flushPending();
     void process(QIODevice &device);
     void setState(State state, const QString &text);
     QSerialPort m_serial;
@@ -45,4 +50,8 @@ private:
     State m_state = Off;
     QString m_text = QStringLiteral("Non connectée");
     QTimer *m_auto = nullptr;
+    QString m_pending;
+    qint64 m_pendingAt = 0;
+    bool m_hello = false;
+    qint64 m_onAt = 0;
 };

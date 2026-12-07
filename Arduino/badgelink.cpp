@@ -1,5 +1,7 @@
 #include "badgelink.h"
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QSerialPortInfo>
 #include <QTimer>
 
 BadgeLink &BadgeLink::instance()
@@ -34,6 +36,9 @@ BadgeLink::BadgeLink(QObject *parent)
 
 void BadgeLink::setState(State state, const QString &text)
 {
+    if (state == On && m_state != On) {
+        m_onAt = QDateTime::currentMSecsSinceEpoch();
+    }
     m_state = state;
     m_text = text;
     emit stateChanged();
@@ -42,6 +47,7 @@ void BadgeLink::setState(State state, const QString &text)
 bool BadgeLink::connectSerial(const QString &port)
 {
     m_buffer.clear();
+    m_hello = false;
     m_serial.setPortName(port);
     m_serial.setBaudRate(QSerialPort::Baud9600);
     if (!m_serial.open(QIODevice::ReadWrite)) {
@@ -55,6 +61,7 @@ bool BadgeLink::connectSerial(const QString &port)
 void BadgeLink::connectWokwi()
 {
     m_buffer.clear();
+    m_hello = false;
     m_telnet = 0;
     setState(Waiting, QStringLiteral("Connexion à Wokwi…"));
     m_tcp.connectToHost(QStringLiteral("127.0.0.1"), 4000);
@@ -77,11 +84,75 @@ void BadgeLink::startAuto()
     }
     m_auto = new QTimer(this);
     connect(m_auto, &QTimer::timeout, this, [this] {
-        if (idle()) {
+        m_auto->setInterval(2000);
+        if (!idle()) {
+            return;
+        }
+        const QString port = arduinoPort();
+        if (!port.isEmpty()) {
+            connectSerial(port);
+        } else if (qEnvironmentVariableIsSet("AUREA_WOKWI")) {
             connectWokwi();
         }
     });
-    m_auto->start(2000);
+    m_auto->start(300);
+}
+
+void BadgeLink::sendWhenReady(const QString &line)
+{
+    const qint64 waited = QDateTime::currentMSecsSinceEpoch() - m_onAt;
+    if (m_state == On && (m_hello || waited >= 2500)) {
+        send(line);
+        return;
+    }
+    m_pending = line;
+    m_pendingAt = QDateTime::currentMSecsSinceEpoch();
+    QTimer::singleShot(m_state == On ? int(2500 - waited) : 2500, this, &BadgeLink::flushPending);
+}
+
+void BadgeLink::flushPending()
+{
+    if (m_pending.isEmpty()) {
+        return;
+    }
+    if (m_state != On) {
+        if (QDateTime::currentMSecsSinceEpoch() - m_pendingAt < 30000) {
+            QTimer::singleShot(1000, this, &BadgeLink::flushPending);
+        } else {
+            m_pending.clear();
+        }
+        return;
+    }
+    if (!m_hello && QDateTime::currentMSecsSinceEpoch() - m_onAt < 2500) {
+        QTimer::singleShot(500, this, &BadgeLink::flushPending);
+        return;
+    }
+    const QString line = m_pending;
+    m_pending.clear();
+    send(line);
+}
+
+QString BadgeLink::arduinoPort()
+{
+    const QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
+    for (const QSerialPortInfo &info : ports) {
+        const quint16 vendor = info.vendorIdentifier();
+        if (vendor == 0x2341 || vendor == 0x2A03 || vendor == 0x1A86 || vendor == 0x0403
+            || info.description().contains(QStringLiteral("Arduino"), Qt::CaseInsensitive)) {
+            return info.portName();
+        }
+    }
+    return QString();
+}
+
+void BadgeLink::send(const QString &line)
+{
+    const QByteArray data = '\n' + line.toLatin1() + '\n';
+    if (m_serial.isOpen()) {
+        m_serial.write(data);
+    } else if (m_tcp.state() == QAbstractSocket::ConnectedState) {
+        m_tcp.write(data);
+    }
 }
 
 void BadgeLink::readNetwork()
@@ -119,12 +190,24 @@ void BadgeLink::process(QIODevice &device)
     while ((end = int(m_buffer.indexOf('\n'))) >= 0) {
         const QString line = QString::fromLatin1(m_buffer.left(end)).trimmed();
         m_buffer.remove(0, end + 1);
-        if (!line.startsWith("BADGE:")) {
+        if (line == "HELLO") {
+            m_hello = true;
+        }
+        if (line == "HELLO" && !m_pending.isEmpty()) {
+            if (QDateTime::currentMSecsSinceEpoch() - m_pendingAt < 30000) {
+                device.write(m_pending.toLatin1() + '\n');
+            }
+            m_pending.clear();
             continue;
         }
-        const QString reply = receiver ? receiver(line) : QStringLiteral("NO;Patientez");
-        if (!reply.isEmpty()) {
-            device.write(reply.toLatin1() + '\n');
+        const int at = int(line.indexOf(QStringLiteral("BADGE:")));
+        if (at < 0) {
+            continue;
         }
+        const QString reply = receiver ? receiver(line.mid(at)) : QStringLiteral("NO;Patientez");
+        if (!reply.isEmpty()) {
+            device.write('\n' + reply.toLatin1() + '\n');
+        }
+        emit answered(reply);
     }
 }

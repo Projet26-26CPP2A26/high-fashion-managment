@@ -280,19 +280,18 @@ void LoginDialog::showBadge(bool on)
     if (on) {
         m_badgeTitle->setText(QStringLiteral("Badge"));
         m_badgeText->setText(QStringLiteral("Présentez votre badge au lecteur."));
-        if (!m_listed && badgeList) {
+        if (badgeList) {
             m_badges->clear();
             for (const auto &b : badgeList()) {
                 m_badges->addItem(BadgeService::cardName(b.first), b.first);
             }
             m_badges->addItem(QStringLiteral("Test accès non autorisé"), QStringLiteral("0BADBAD0"));
-            m_listed = true;
         }
     }
     Fx::switchPage(m_pages, on ? 1 : 0);
 }
 
-QString LoginDialog::scanBadge(const QString &line, bool board)
+QString LoginDialog::scanBadge(const QString &line, bool board, bool real)
 {
     if (m_leaving || m_role != None || !badgeHandler || m_badge->mode() == BadgeAnimation::Checking) {
         return QStringLiteral("WAIT;AUREA");
@@ -303,15 +302,31 @@ QString LoginDialog::scanBadge(const QString &line, bool board)
     m_badge->present();
     m_badgeText->setText(QStringLiteral("Vérification…"));
     m_scanButton->setEnabled(false);
+    const QString uid = BadgeService::normalize(line.section(':', 1));
     if (!board) {
-        QTimer::singleShot(Motion::Base, this, [this, line] {
-            if (!m_leaving && m_role == None) {
-                answerBadge(badgeHandler(line.section(':', 1)));
+        QTimer::singleShot(Motion::Base, this, [this, uid, real] {
+            if (m_leaving || m_role != None) {
+                return;
             }
+            const BadgeResult result = badgeHandler(uid);
+            m_badgeUid = uid;
+            m_virtualBadge = !real;
+            answerBadge(result);
+            if (result.role == None) {
+                BadgeLink::instance().sendWhenReady(QStringLiteral("DENY;Badge inconnu"));
+                return;
+            }
+            const QString name = result.role == Admin
+                ? QStringLiteral("Admin")
+                : BadgeService::plain(result.name.section(' ', 0, 0), 10);
+            BadgeLink::instance().sendWhenReady(
+                QStringLiteral("PASS;%1;%2").arg(name, QTime::currentTime().toString("HH:mm")));
         });
         return QString();
     }
-    const BadgeResult result = badgeHandler(line.section(':', 1));
+    const BadgeResult result = badgeHandler(uid);
+    m_badgeUid = uid;
+    m_virtualBadge = false;
     answerBadge(result);
     return result.reply;
 }

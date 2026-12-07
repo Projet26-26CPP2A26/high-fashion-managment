@@ -4,21 +4,24 @@
 #include "ConnectionAnimation.h"
 #include "activitystore.h"
 #include "badgelink.h"
-#include "passagefeed.h"
-#include "uihelpers.h"
+#include "dialogskin.h"
 #include "virtualboard.h"
+#include <QClipboard>
 #include <QComboBox>
+#include <QDateTime>
 #include <QFrame>
+#include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSerialPortInfo>
-#include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <functional>
 
 namespace {
 QFrame *card(QLayout *content)
@@ -37,6 +40,23 @@ QLabel *label(const QString &text, const char *role)
     l->setTextFormat(Qt::PlainText);
     return l;
 }
+
+QLabel *hintLabel(const QString &text)
+{
+    QLabel *l = label(text, "muted");
+    l->setWordWrap(true);
+    return l;
+}
+
+QLabel *value()
+{
+    auto *l = new QLabel(QStringLiteral("—"));
+    l->setTextFormat(Qt::PlainText);
+    l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    l->setWordWrap(true);
+    l->setStyleSheet("color:#f3f0ea;font-weight:600;");
+    return l;
+}
 }
 
 BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidget *parent)
@@ -47,16 +67,16 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     auto *root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(16);
+
     auto *left = new QVBoxLayout;
     left->setSpacing(14);
-
     auto *link = new QVBoxLayout;
     link->setSpacing(9);
     m_state = label(QStringLiteral("Non connectée"), "muted");
     m_light = new LinkLight;
     auto *stateRow = new QHBoxLayout;
     stateRow->setSpacing(6);
-    stateRow->addWidget(label(QStringLiteral("Carte Arduino (USB)"), "section"));
+    stateRow->addWidget(label(QStringLiteral("Lecteur de badges"), "section"));
     stateRow->addStretch();
     stateRow->addWidget(m_light);
     stateRow->addWidget(m_state);
@@ -73,13 +93,17 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     m_cards << card(link);
     left->addWidget(m_cards.last());
 
-    auto *virtualBox = new QVBoxLayout;
-    virtualBox->setSpacing(9);
-    virtualBox->addWidget(label(QStringLiteral("Carte virtuelle (sans matériel)"), "section"));
+    auto *screen = new QVBoxLayout;
+    screen->setSpacing(9);
+    screen->addWidget(label(QStringLiteral("Afficheur"), "section"));
     m_board = new VirtualBoard;
-    virtualBox->addWidget(m_board, 1);
-    m_cards << card(virtualBox);
+    screen->addWidget(m_board, 1);
+    m_cards << card(screen);
     left->addWidget(m_cards.last(), 1);
+    root->addLayout(left, 2);
+
+    auto *tools = new QVBoxLayout;
+    tools->setSpacing(14);
 
     auto *assignBox = new QVBoxLayout;
     assignBox->setSpacing(9);
@@ -97,74 +121,120 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     fields->addWidget(m_people, 1);
     fields->addWidget(m_uid, 1);
     auto *buttons = new QHBoxLayout;
-    m_hint = label(QString(), "muted");
-    m_hint->setWordWrap(true);
-    m_hint->hide();
     buttons->addWidget(last);
     buttons->addStretch();
     buttons->addWidget(releaseButton);
     buttons->addWidget(assignButton);
+    m_hint = hintLabel(QString());
+    m_hint->hide();
     assignBox->addLayout(fields);
     assignBox->addLayout(buttons);
     assignBox->addWidget(m_hint);
     m_cards << card(assignBox);
-    left->addWidget(m_cards.last());
-    left->setContentsMargins(0, 0, 8, 0);
-    auto *leftHost = new QWidget;
-    leftHost->setObjectName("badgeColumn");
-    leftHost->setStyleSheet(QStringLiteral("QWidget#badgeColumn { background: transparent; }"));
-    leftHost->setLayout(left);
+    tools->addWidget(m_cards.last());
+
+    auto *programBox = new QVBoxLayout;
+    programBox->setSpacing(9);
+    programBox->addWidget(label(QStringLiteral("Programmer une carte"), "section"));
+    m_target = new QComboBox;
+    m_program = new QPushButton(QStringLiteral("Programmer"));
+    m_program->setProperty("primary", true);
+    auto *programRow = new QHBoxLayout;
+    programRow->addWidget(m_target, 1);
+    programRow->addWidget(m_program);
+    programBox->addLayout(programRow);
+    m_progHint = hintLabel(QStringLiteral("Choisissez le titulaire puis posez une carte sur le lecteur."));
+    programBox->addWidget(m_progHint);
+    m_cards << card(programBox);
+    tools->addWidget(m_cards.last());
+
+    auto *identifyBox = new QVBoxLayout;
+    identifyBox->setSpacing(9);
+    auto *identifyHead = new QHBoxLayout;
+    identifyHead->addWidget(label(QStringLiteral("Identifier un badge"), "section"));
+    identifyHead->addStretch();
+    m_identify = new QPushButton(QStringLiteral("Lire un badge"));
+    identifyHead->addWidget(m_identify);
+    identifyBox->addLayout(identifyHead);
+    auto *grid = new QGridLayout;
+    grid->setHorizontalSpacing(16);
+    grid->setVerticalSpacing(6);
+    m_owner = value();
+    m_number = value();
+    m_content = value();
+    grid->addWidget(label(QStringLiteral("Titulaire"), "muted"), 0, 0);
+    grid->addWidget(m_owner, 0, 1);
+    grid->addWidget(label(QStringLiteral("Numéro"), "muted"), 1, 0);
+    grid->addWidget(m_number, 1, 1);
+    grid->addWidget(label(QStringLiteral("Contenu"), "muted"), 2, 0);
+    grid->addWidget(m_content, 2, 1);
+    grid->setColumnStretch(1, 1);
+    identifyBox->addLayout(grid);
+    m_identifyHint = hintLabel(QStringLiteral("Posez un badge pour savoir à qui il appartient."));
+    identifyBox->addWidget(m_identifyHint);
+    m_cards << card(identifyBox);
+    tools->addWidget(m_cards.last());
+
+    auto *copyBox = new QVBoxLayout;
+    copyBox->setSpacing(9);
+    copyBox->addWidget(label(QStringLiteral("Copier un badge"), "section"));
+    m_copy = new QPushButton(QStringLiteral("Copier un badge"));
+    m_paste = new QPushButton(QStringLiteral("Coller sur une carte"));
+    m_paste->setProperty("primary", true);
+    auto *copyRow = new QHBoxLayout;
+    copyRow->addWidget(m_copy);
+    copyRow->addStretch();
+    copyRow->addWidget(m_paste);
+    copyBox->addLayout(copyRow);
+    m_copyHint = hintLabel(QString());
+    copyBox->addWidget(m_copyHint);
+    m_cards << card(copyBox);
+    tools->addWidget(m_cards.last());
+
+    auto *formatBox = new QVBoxLayout;
+    formatBox->setSpacing(9);
+    auto *formatHead = new QHBoxLayout;
+    formatHead->addWidget(label(QStringLiteral("Formater un badge"), "section"));
+    formatHead->addStretch();
+    m_format = new QPushButton(QStringLiteral("Formater"));
+    m_format->setProperty("danger", true);
+    formatHead->addWidget(m_format);
+    formatBox->addLayout(formatHead);
+    m_formatHint = hintLabel(QStringLiteral("Efface la carte et la libère de son titulaire."));
+    formatBox->addWidget(m_formatHint);
+    m_cards << card(formatBox);
+    tools->addWidget(m_cards.last());
+    tools->addStretch();
+    tools->setContentsMargins(0, 0, 8, 0);
+
+    auto *toolsHost = new QWidget;
+    toolsHost->setObjectName("badgeColumn");
+    toolsHost->setStyleSheet(QStringLiteral("QWidget#badgeColumn { background: transparent; }"));
+    toolsHost->setLayout(tools);
     auto *scroller = new QScrollArea;
-    scroller->setWidget(leftHost);
+    scroller->setWidget(toolsHost);
     scroller->setWidgetResizable(true);
     scroller->setFrameShape(QFrame::NoFrame);
     scroller->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroller->viewport()->setAutoFillBackground(false);
     scroller->setMinimumWidth(460);
-    root->addWidget(scroller, 2);
+    root->addWidget(scroller, 3);
 
-    auto *right = new QVBoxLayout;
-    right->setSpacing(14);
-    auto *counts = new QHBoxLayout;
-    counts->setSpacing(14);
-    const QStringList titles = {
-        QStringLiteral("Badges actifs"), QStringLiteral("Au bureau"), QStringLiteral("Sans badge")};
-    for (int i = 0; i < 3; ++i) {
-        auto *box = new QVBoxLayout;
-        box->setSpacing(2);
-        box->addWidget(label(titles[i], "muted"));
-        m_counts[i] = new QLabel(QStringLiteral("0"));
-        m_counts[i]->setStyleSheet("font-size:22px;font-weight:600;color:#f1e1b4;");
-        box->addWidget(m_counts[i]);
-        m_cards << card(box);
-        counts->addWidget(m_cards.last());
-    }
-    right->addLayout(counts);
-    auto *holdersBox = new QVBoxLayout;
-    holdersBox->setSpacing(9);
-    holdersBox->addWidget(label(QStringLiteral("Titulaires"), "section"));
-    m_table = new QTableWidget(0, 3);
-    m_table->setHorizontalHeaderLabels({QStringLiteral("Employé"), QStringLiteral("Badge"), QStringLiteral("Statut")});
-    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    UiHelpers::setupTable(m_table, {200, 130, 110});
-    holdersBox->addWidget(m_table);
-    m_cards << card(holdersBox);
-    right->addWidget(m_cards.last(), 3);
-    m_refusals = new PassageFeed(m_store, EntryFilter::Refusals);
-    right->addWidget(m_refusals, 2);
-    root->addLayout(right, 3);
-
-    connect(m_table, &QTableWidget::cellClicked, this, [this](int row) {
-        const int id = m_table->item(row, 0)->data(Qt::UserRole).toInt();
-        m_people->setCurrentIndex(std::max(0, m_people->findData(id)));
+    m_countdown = new QTimer(this);
+    m_countdown->setInterval(1000);
+    connect(m_countdown, &QTimer::timeout, this, [this] {
+        if (--m_left <= 0) {
+            BadgeLink::instance().send(QStringLiteral("STOP"));
+            stop(false, QStringLiteral("Aucun badge présenté : opération annulée."));
+            return;
+        }
+        m_toolButton->setText(QStringLiteral("Annuler (%1 s)").arg(m_left));
     });
 
     connect(reload, &QPushButton::clicked, this, &BadgePage::refreshPorts);
     connect(m_connect, &QPushButton::clicked, this, &BadgePage::toggleSerial);
     connect(&BadgeLink::instance(), &BadgeLink::stateChanged, this, &BadgePage::showLink);
-    m_service.adminUid = m_store.setting(QStringLiteral("admin_badge"));
+    BadgeService::setAdmin(m_store.setting(QStringLiteral("admin_badge")));
     BadgeLink::instance().receiver = [this](const QString &line) {
         return handle(line, true);
     };
@@ -180,7 +250,6 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     connect(&m_service, &BadgeService::refused, this, [this](const QString &) {
         m_store.addEntry(
             QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"));
-        m_refusals->reload();
     });
     connect(&m_service, &BadgeService::changed, this, &BadgePage::refresh);
     m_board->scan = [this](const QString &uid) {
@@ -188,23 +257,24 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
             virtualScan(uid);
         });
     };
+
     connect(last, &QPushButton::clicked, this, [this] {
         m_uid->setText(m_service.lastUid());
     });
     connect(m_people, &QComboBox::currentIndexChanged, this, [this] {
         if (m_ready) {
-            m_uid->setText(m_people->currentData().toInt() < 0 ? m_service.adminUid
-                                                               : m_service.badgeOf(m_people->currentData().toInt()));
+            const int id = m_people->currentData().toInt();
+            m_uid->setText(id < 0 ? BadgeService::admin() : m_service.badgeOf(id));
         }
     });
     connect(assignButton, &QPushButton::clicked, this, [this] {
         const int id = m_people->currentData().toInt();
+        const QString uid = BadgeService::normalize(m_uid->text());
         if (id < 0) {
-            const QString uid = BadgeService::normalize(m_uid->text());
             const bool free = !uid.isEmpty() && !m_service.employeeOf(uid);
             if (free) {
                 m_store.saveSetting(QStringLiteral("admin_badge"), uid);
-                m_service.adminUid = uid;
+                BadgeService::setAdmin(uid);
                 refresh();
             }
             report(free,
@@ -212,7 +282,7 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
                      : QStringLiteral("Badge invalide ou déjà associé à un employé."));
             return;
         }
-        if (BadgeService::normalize(m_uid->text()) == m_service.adminUid && !m_service.adminUid.isEmpty()) {
+        if (!uid.isEmpty() && uid == BadgeService::admin()) {
             report(false, QStringLiteral("Ce badge appartient au responsable RH."));
             return;
         }
@@ -222,7 +292,7 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     connect(releaseButton, &QPushButton::clicked, this, [this] {
         if (m_people->currentData().toInt() < 0) {
             m_store.saveSetting(QStringLiteral("admin_badge"), QStringLiteral("-"));
-            m_service.adminUid = QStringLiteral("-");
+            BadgeService::setAdmin(QStringLiteral("-"));
             m_uid->clear();
             refresh();
             report(true, QStringLiteral("Badge retiré."));
@@ -234,8 +304,30 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
         }
         report(ok, ok ? QStringLiteral("Badge retiré.") : m_service.error());
     });
+
+    const auto toolButton = [this](QPushButton *button, Tool tool, const std::function<int()> &target) {
+        connect(button, &QPushButton::clicked, this, [this, tool, target] {
+            if (m_tool == tool) {
+                BadgeLink::instance().send(QStringLiteral("STOP"));
+                stop(false, QStringLiteral("Opération annulée."));
+                return;
+            }
+            start(tool, target ? target() : 0);
+        });
+    };
+    toolButton(m_program, Program, [this] {
+        return m_target->currentData().toInt();
+    });
+    toolButton(m_identify, Identify, nullptr);
+    toolButton(m_copy, Copy, nullptr);
+    toolButton(m_paste, Paste, [this] {
+        return m_store.setting(QStringLiteral("badge_copy")).section('|', 0, 0).toInt();
+    });
+    toolButton(m_format, Format, nullptr);
+
     refreshPorts();
     showLink();
+    showCopy();
 }
 
 BadgePage::~BadgePage()
@@ -256,18 +348,35 @@ QHash<int, bool> BadgePage::holders()
     return out;
 }
 
+void BadgePage::say(QLabel *hint, int tone, const QString &text)
+{
+    static const char *colors[] = {"", "color:#7fc08a", "color:#f0b9bb", "color:#e0a458"};
+    hint->setStyleSheet(QString::fromLatin1(colors[tone]));
+    hint->setText(text);
+    hint->show();
+    if (isVisible()) {
+        Fx::reveal(hint, 0, Motion::Base);
+    }
+}
+
 void BadgePage::report(bool ok, const QString &text)
 {
-    m_hint->setText(text);
-    m_hint->setVisible(!text.isEmpty());
-    m_hint->setStyleSheet(ok ? "color:#7fc08a" : "color:#f0b9bb");
-    if (!isVisible()) {
-        return;
-    }
-    Fx::reveal(m_hint, 0, Motion::Base);
-    if (!ok) {
+    say(m_hint, ok ? 1 : 2, text);
+    if (!ok && isVisible()) {
         Fx::shake(m_uid);
     }
+}
+
+void BadgePage::fillPeople(QComboBox *box)
+{
+    const int keep = box->currentData().toInt();
+    box->clear();
+    box->addItem(QStringLiteral("Responsable RH (administrateur)"), -1);
+    const QVector<Employee> people = m_repository.loadEmployees();
+    for (const Employee &e : people) {
+        box->addItem(e.name() + QStringLiteral(" · ") + e.reference(), e.id());
+    }
+    box->setCurrentIndex(std::max(0, box->findData(keep)));
 }
 
 void BadgePage::enter()
@@ -285,16 +394,11 @@ void BadgePage::enter()
         }
         m_store.saveSetting(QStringLiteral("scans_imported"), QStringLiteral("1"));
     }
-    const int keep = m_people->currentData().toInt();
-    m_people->clear();
-    m_people->addItem(QStringLiteral("Responsable RH (administrateur)"), -1);
-    const QVector<Employee> people = m_repository.loadEmployees();
-    for (const Employee &e : people) {
-        m_people->addItem(e.name() + QStringLiteral(" · ") + e.reference(), e.id());
-    }
-    m_people->setCurrentIndex(std::max(0, m_people->findData(keep)));
+    fillPeople(m_people);
+    fillPeople(m_target);
     refreshPorts();
     refresh();
+    showCopy();
     int delay = Motion::Step;
     for (QWidget *w : std::as_const(m_cards)) {
         Fx::reveal(w, delay);
@@ -348,11 +452,184 @@ void BadgePage::showLink()
     }
 }
 
+void BadgePage::start(Tool tool, int employeeId)
+{
+    if (m_tool != Idle) {
+        return;
+    }
+    if ((tool == Program || tool == Paste) && employeeId == 0) {
+        return;
+    }
+    if (tool == Format
+        && !DialogSkin::ask(this, QStringLiteral("Formater un badge ?"),
+            QStringLiteral("La prochaine carte posée sera effacée et retirée de son titulaire."),
+            QStringLiteral("Formater"), QStringLiteral("Annuler"))) {
+        return;
+    }
+    m_tool = tool;
+    m_toolId = employeeId;
+    m_toolButton = tool == Program ? m_program
+        : tool == Identify         ? m_identify
+        : tool == Copy             ? m_copy
+        : tool == Paste            ? m_paste
+                                   : m_format;
+    m_toolHint = tool == Program ? m_progHint
+        : tool == Identify       ? m_identifyHint
+        : tool == Format         ? m_formatHint
+                                 : m_copyHint;
+    m_toolText = m_toolButton->text();
+    if (tool == Program || tool == Paste) {
+        if (tool == Program) {
+            m_target->setCurrentIndex(std::max(0, m_target->findData(employeeId)));
+        }
+        m_toolName = employeeId < 0
+            ? QStringLiteral("Admin")
+            : BadgeService::plain(m_repository.findEmployee(employeeId).name().section(' ', 0, 0), 10);
+        BadgeLink::instance().send(QStringLiteral("PROG;%1;%2")
+                .arg(m_toolName, employeeId < 0 ? QStringLiteral("ADMIN") : QString::number(employeeId)));
+    } else {
+        BadgeLink::instance().send(tool == Format ? QStringLiteral("FMT") : QStringLiteral("READ"));
+    }
+    for (QPushButton *b : {m_program, m_identify, m_copy, m_paste, m_format}) {
+        b->setEnabled(b == m_toolButton);
+    }
+    m_target->setEnabled(false);
+    m_left = 30;
+    m_toolButton->setText(QStringLiteral("Annuler (30 s)"));
+    m_countdown->start();
+    say(m_toolHint, 3,
+        BadgeLink::instance().state() == BadgeLink::On
+            ? QStringLiteral("Posez le badge sur le lecteur…")
+            : QStringLiteral("Lecteur non connecté : utilisez l'afficheur ou connectez l'Arduino."));
+}
+
+void BadgePage::stop(bool ok, const QString &text)
+{
+    if (m_tool == Idle) {
+        return;
+    }
+    m_countdown->stop();
+    m_tool = Idle;
+    m_toolButton->setText(m_toolText);
+    for (QPushButton *b : {m_program, m_identify, m_copy, m_format}) {
+        b->setEnabled(true);
+    }
+    m_target->setEnabled(true);
+    showCopy();
+    say(m_toolHint, ok ? 1 : 2, text);
+}
+
+QString BadgePage::ownerOf(const QString &uid, int *id)
+{
+    int owner = 0;
+    QString text = QStringLiteral("Aucun titulaire");
+    if (!uid.isEmpty() && uid == BadgeService::admin()) {
+        owner = -1;
+        text = QStringLiteral("Responsable RH (administrateur)");
+    } else if ((owner = m_service.employeeOf(uid))) {
+        const Employee e = m_repository.findEmployee(owner);
+        text = e.name() + QStringLiteral(" · ") + e.reference();
+    }
+    if (id) {
+        *id = owner;
+    }
+    return text;
+}
+
+void BadgePage::showCopy()
+{
+    const QString copy = m_store.setting(QStringLiteral("badge_copy"));
+    const int id = copy.section('|', 0, 0).toInt();
+    m_paste->setEnabled(m_tool == Idle && id != 0);
+    if (m_tool != Idle) {
+        return;
+    }
+    if (copy.isEmpty()) {
+        say(m_copyHint, 0, QStringLiteral("Aucun badge copié. Copiez un badge pour le coller ensuite sur une autre carte."));
+        return;
+    }
+    say(m_copyHint, 0,
+        QStringLiteral("Copie enregistrée : %1 · carte %2").arg(copy.section('|', 2, 2), copy.section('|', 1, 1))
+            + (id ? QString() : QStringLiteral(" (sans titulaire, rien à coller)")));
+}
+
+QString BadgePage::toolScan(const QString &line)
+{
+    const QString body = line.mid(line.indexOf(QStringLiteral("BADGE:")) + 6);
+    const QString uid = BadgeService::normalize(body.section(';', 0, 0));
+    if (uid.isEmpty()) {
+        say(m_toolHint, 2, QStringLiteral("Badge illisible, réessayez."));
+        return QStringLiteral("NO;Illisible");
+    }
+    if (m_tool == Program || m_tool == Paste) {
+        const QString who =
+            m_toolId < 0 ? QStringLiteral("le responsable RH") : m_repository.findEmployee(m_toolId).name();
+        if (m_toolId > 0 && uid == BadgeService::admin()) {
+            say(m_toolHint, 2, QStringLiteral("Carte réservée au responsable RH : formatez-la d'abord."));
+            return QStringLiteral("NO;Carte admin");
+        }
+        if (m_toolId < 0) {
+            if (m_service.employeeOf(uid)) {
+                say(m_toolHint, 2, QStringLiteral("Cette carte appartient à un employé : formatez-la d'abord."));
+                return QStringLiteral("NO;Deja attribuee");
+            }
+            m_store.saveSetting(QStringLiteral("admin_badge"), uid);
+            BadgeService::setAdmin(uid);
+        } else if (!m_service.assign(uid, m_toolId)) {
+            say(m_toolHint, 2, m_service.error());
+            return QStringLiteral("NO;Deja attribuee");
+        }
+        const bool paste = m_tool == Paste;
+        stop(true, paste ? QStringLiteral("Copie collée : carte %1 programmée pour %2. L'ancienne carte est désactivée.")
+                               .arg(uid, who)
+                         : QStringLiteral("Carte %1 programmée pour %2.").arg(uid, who));
+        refresh();
+        return QStringLiteral("INSCRIT;") + m_toolName;
+    }
+    if (m_tool == Format) {
+        int id = 0;
+        ownerOf(uid, &id);
+        if (id < 0) {
+            m_store.saveSetting(QStringLiteral("admin_badge"), QStringLiteral("-"));
+            BadgeService::setAdmin(QStringLiteral("-"));
+        } else if (id > 0) {
+            m_service.release(id);
+        }
+        stop(true, QStringLiteral("Badge %1 formaté : la carte est vide et libre.").arg(uid));
+        refresh();
+        return QStringLiteral("VIDE;");
+    }
+    int id = 0;
+    const QString owner = ownerOf(uid, &id);
+    const bool read = body.contains(';');
+    const QString first = body.section(';', 1, 1), second = body.section(';', 2, 2);
+    const QString content = !read ? QStringLiteral("Non lu (afficheur ou carte protégée)")
+        : first.isEmpty() && second.isEmpty() ? QStringLiteral("Vide")
+                                              : first + (second.isEmpty() ? QString() : QStringLiteral(" · ") + second);
+    m_owner->setText(owner);
+    m_number->setText(uid);
+    m_content->setText(content);
+    const QString shortName = id < 0 ? QStringLiteral("Admin")
+        : id                         ? BadgeService::plain(owner.section(' ', 0, 0), 10)
+                                     : QStringLiteral("Libre");
+    if (m_tool == Copy) {
+        m_store.saveSetting(QStringLiteral("badge_copy"),
+            QStringLiteral("%1|%2|%3|%4").arg(QString::number(id), uid, owner, content));
+        QGuiApplication::clipboard()->setText(QStringLiteral("Badge AUREA\nTitulaire : %1\nNuméro : %2\nContenu : %3\nCopié le : %4")
+                .arg(owner, uid, content, QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")));
+        stop(true, QStringLiteral("Badge copié dans le presse-papiers et enregistré : collez-le sur une autre carte."));
+    } else {
+        stop(true, id ? QStringLiteral("Badge identifié.") : QStringLiteral("Ce badge n'appartient à personne."));
+    }
+    return QStringLiteral("LU;") + shortName;
+}
+
 QString BadgePage::handle(const QString &line, bool mirror)
 {
-    const QString reply = m_service.receive(line);
+    const QString reply = m_tool != Idle && line.contains(QStringLiteral("BADGE:")) ? toolScan(line.trimmed())
+                                                                                    : m_service.receive(line);
     if (mirror && !reply.isEmpty()) {
-        m_board->present(m_service.lastUid());
+        m_board->present(BadgeService::normalize(line.mid(line.indexOf(QStringLiteral("BADGE:")) + 6).section(';', 0, 0)));
         QTimer::singleShot(Motion::Base, m_board, [this, reply] {
             m_board->reply(reply, false);
         });
@@ -370,39 +647,8 @@ QString BadgePage::virtualScan(const QString &uid)
 void BadgePage::refresh()
 {
     QVector<QPair<QString, QString>> badges = m_service.badges();
-    if (m_service.adminUid.size() > 3) {
-        badges.prepend(qMakePair(m_service.adminUid, QStringLiteral("Responsable RH")));
+    if (BadgeService::admin().size() > 3) {
+        badges.prepend(qMakePair(BadgeService::admin(), QStringLiteral("Responsable RH")));
     }
     m_board->setBadges(badges);
-    m_refusals->reload();
-
-    QHash<int, QString> uids;
-    const QVector<Employee> people = m_repository.loadEmployees();
-    for (const auto &b : std::as_const(badges)) {
-        const int id = m_service.employeeOf(b.first);
-        if (id) {
-            uids.insert(id, b.first);
-        }
-    }
-    int active = 0, present = 0;
-    m_table->setRowCount(0);
-    for (bool with : {true, false}) {
-        for (const Employee &e : people) {
-            if (uids.contains(e.id()) != with) {
-                continue;
-            }
-            const bool here = with && m_service.inside(e.id());
-            active += with;
-            present += here;
-            UiHelpers::addRow(m_table,
-                {e.name(), with ? BadgeService::cardName(uids.value(e.id())) : QStringLiteral("—"),
-                    !with      ? QStringLiteral("Sans badge")
-                        : here ? QStringLiteral("Présent")
-                               : QStringLiteral("Absent")},
-                e.id());
-        }
-    }
-    m_counts[0]->setText(QString::number(active));
-    m_counts[1]->setText(QString::number(present));
-    m_counts[2]->setText(QString::number(people.size() - active));
 }

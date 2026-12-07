@@ -45,7 +45,15 @@ public:
     {
         return m_usedBadge;
     }
-    QString scanBadge(const QString &line, bool board = false);
+    QString badgeUid() const
+    {
+        return m_badgeUid;
+    }
+    bool virtualBadge() const
+    {
+        return m_virtualBadge;
+    }
+    QString scanBadge(const QString &line, bool board = false, bool real = false);
     void answerBadge(const BadgeResult &result);
     void showBadge(bool on);
     ~LoginDialog() override;
@@ -67,7 +75,8 @@ private:
     MorphOverlay *m_overlay = nullptr;
     Role m_role = None;
     int m_failures = 0;
-    bool m_leaving = false, m_usedBadge = false, m_listed = false;
+    bool m_leaving = false, m_usedBadge = false, m_virtualBadge = false;
+    QString m_badgeUid;
     int m_employeeId = 0;
     QStackedWidget *m_pages;
     BadgeAnimation *m_badge;

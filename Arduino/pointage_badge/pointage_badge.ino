@@ -1,19 +1,22 @@
 #define SIMULATION 0
+#define ECRAN 0
 
 #include <SPI.h>
+#if ECRAN
 #include <Adafruit_GFX.h>
 #include <Adafruit_ILI9341.h>
+#endif
 #include <Servo.h>
 #if !SIMULATION
 #include <MFRC522.h>
 #endif
 
 const byte PIN_SS = 10;
-const byte PIN_RST = 9;
-const byte PIN_TFT_CS = 7;
+const byte PIN_RST = 8;
+const byte PIN_TFT_CS = A1;
 const byte PIN_TFT_DC = 5;
 const byte PIN_TFT_RST = A0;
-const byte PIN_BUZZER = 8;
+const byte PIN_BUZZER = 7;
 const byte PIN_SERVO = 6;
 const byte PIN_BOUTONS[3] = {2, 3, 4};
 const char *BADGES_SIMULES[3] = {"04A1B2C3", "04D4E5F6", "0BADBAD0"};
@@ -58,7 +61,9 @@ const Note SON_DEPART[] = {{988, 45, 75}, {659, 70, 0}};
 const Note SON_REFUS[] = {{330, 60, 110}, {330, 80, 0}};
 const Note SON_DEJA[] = {{659, 45, 0}};
 
+#if ECRAN
 Adafruit_ILI9341 ecranTft(PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);
+#endif
 Servo porte;
 #if !SIMULATION
 MFRC522 lecteur(PIN_SS, PIN_RST);
@@ -77,8 +82,16 @@ const Note *melodie = NULL;
 byte notesRestantes = 0;
 unsigned long prochaineNote = 0;
 byte phase = 0;
+const byte MODE_NORMAL = 0;
+const byte MODE_PROG = 1;
+const byte MODE_LECTURE = 2;
+const byte MODE_FORMAT = 3;
+byte mode = MODE_NORMAL;
+char progNom[11] = "";
+char progId[8] = "";
 unsigned long prochainPoint = 0;
 
+#if ECRAN
 void ecrire(const char *texte, int y, byte taille, uint16_t couleur)
 {
     while (taille > 1 && strlen(texte) * 6 * taille > 192) {
@@ -175,10 +188,32 @@ void afficher(uint16_t accent, byte type, const char *titre, const char *nom, co
     ecrire(info, 146, 2, GRIS);
     etatPorte();
 }
+#else
+void points()
+{
+    prochainPoint = millis() + 220;
+}
+
+void cadre()
+{
+}
+
+void afficher(uint16_t accent, byte type, const char *titre, const char *nom, const char *info)
+{
+}
+#endif
 
 void accueil()
 {
-    afficher(OR, ICONE_BADGE, "POINTAGE", "Bonjour", "Badge au lecteur");
+    if (mode == MODE_PROG) {
+        afficher(AMBRE, ICONE_BADGE, "PROGRAMMATION", progNom, "Posez la carte");
+    } else if (mode == MODE_LECTURE) {
+        afficher(AMBRE, ICONE_BADGE, "LECTURE", "Badge", "Posez le badge");
+    } else if (mode == MODE_FORMAT) {
+        afficher(ROUGE, ICONE_BADGE, "FORMATAGE", "Badge", "Posez le badge");
+    } else {
+        afficher(OR, ICONE_BADGE, "POINTAGE", "Bonjour", "Badge au lecteur");
+    }
     messageAffiche = false;
 }
 
@@ -234,6 +269,48 @@ void traiter(char *texte)
     char *type = strtok(texte, ";");
     char *nom = strtok(NULL, ";");
     char *info = strtok(NULL, ";");
+    if (type != NULL && strcmp(type, "PROG") == 0) {
+        strncpy(progNom, nom ? nom : "", sizeof(progNom) - 1);
+        strncpy(progId, info ? info : "", sizeof(progId) - 1);
+        mode = MODE_PROG;
+        jouer(SON_DEJA, 1);
+        accueil();
+        return;
+    }
+    if (type != NULL && (strcmp(type, "READ") == 0 || strcmp(type, "FMT") == 0)) {
+        mode = strcmp(type, "READ") == 0 ? MODE_LECTURE : MODE_FORMAT;
+        jouer(SON_DEJA, 1);
+        accueil();
+        return;
+    }
+    if (type != NULL && strcmp(type, "PASS") == 0) {
+        char detail[24];
+        snprintf(detail, sizeof(detail), "Arrivee a %s", info ? info : "");
+        attente = false;
+        jouer(SON_ARRIVEE, 2);
+        ouvrir();
+        message(VERT, ICONE_VALIDE, "BIENVENUE", nom ? nom : "", detail);
+        return;
+    }
+    if (type != NULL && strcmp(type, "BYE") == 0) {
+        char detail[24];
+        snprintf(detail, sizeof(detail), "Travail %s", info ? info : "");
+        attente = false;
+        jouer(SON_DEPART, 2);
+        ouvrir();
+        message(OR, ICONE_VALIDE, "A BIENTOT", nom ? nom : "", detail);
+        return;
+    }
+    if (type != NULL && strcmp(type, "DENY") == 0) {
+        attente = false;
+        refuser("ACCES REFUSE", nom ? nom : "Badge inconnu", "Voir l'accueil");
+        return;
+    }
+    if (type != NULL && strcmp(type, "STOP") == 0) {
+        mode = MODE_NORMAL;
+        accueil();
+        return;
+    }
     if (type == NULL || !attente) {
         return;
     }
@@ -251,6 +328,21 @@ void traiter(char *texte)
     } else if (strcmp(type, "WAIT") == 0) {
         jouer(SON_DEJA, 1);
         message(AMBRE, ICONE_DEJA, "DEJA ENREGISTRE", nom ? nom : "", "Deja pointe");
+    } else if (strcmp(type, "OPEN") == 0) {
+        jouer(SON_DEJA, 1);
+        message(AMBRE, ICONE_ATTENTE, "OUVERTURE", "AUREA", "Patientez");
+    } else if (strcmp(type, "INSCRIT") == 0) {
+        mode = MODE_NORMAL;
+        jouer(SON_ARRIVEE, 2);
+        message(VERT, ICONE_VALIDE, "BADGE PROGRAMME", nom ? nom : "", "Carte prete");
+    } else if (strcmp(type, "LU") == 0) {
+        mode = MODE_NORMAL;
+        jouer(SON_ARRIVEE, 2);
+        message(VERT, ICONE_VALIDE, "BADGE LU", nom ? nom : "", "Voir l'ecran PC");
+    } else if (strcmp(type, "VIDE") == 0) {
+        mode = MODE_NORMAL;
+        jouer(SON_DEPART, 2);
+        message(OR, ICONE_VALIDE, "BADGE FORMATE", "Carte vide", "Prete a associer");
     } else if (strcmp(type, "NO") == 0) {
         refuser("ACCES REFUSE", nom ? nom : "Badge inconnu", "Voir l'accueil");
     } else if (strcmp(type, "ERR") == 0) {
@@ -261,10 +353,15 @@ void traiter(char *texte)
     attente = false;
 }
 
-void envoyer(const char *uid)
+void envoyer(const char *uid, const char *donnees = NULL)
 {
     Serial.print("BADGE:");
-    Serial.println(uid);
+    Serial.print(uid);
+    if (donnees != NULL) {
+        Serial.print(';');
+        Serial.print(donnees);
+    }
+    Serial.println();
     attente = true;
     debutAttente = millis();
     messageAffiche = false;
@@ -290,6 +387,73 @@ void lireOrdinateur()
         }
     }
 }
+
+#if !SIMULATION
+bool authentifier()
+{
+    MFRC522::MIFARE_Key cle;
+    for (byte i = 0; i < 6; i++) {
+        cle.keyByte[i] = 0xFF;
+    }
+    return lecteur.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, 7, &cle, &lecteur.uid) == MFRC522::STATUS_OK;
+}
+
+bool viderCarte()
+{
+    if (!authentifier()) {
+        return false;
+    }
+    byte bloc[18];
+    memset(bloc, 0, sizeof(bloc));
+    for (byte b = 4; b <= 6; b++) {
+        if (lecteur.MIFARE_Write(b, bloc, 16) != MFRC522::STATUS_OK) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void lireCarte(char *sortie)
+{
+    sortie[0] = '\0';
+    if (!authentifier()) {
+        return;
+    }
+    byte n = 0;
+    for (byte b = 4; b <= 5; b++) {
+        byte bloc[18];
+        byte taille = sizeof(bloc);
+        if (lecteur.MIFARE_Read(b, bloc, &taille) != MFRC522::STATUS_OK) {
+            break;
+        }
+        if (b == 5) {
+            sortie[n++] = ';';
+        }
+        for (byte i = 0; i < 16 && bloc[i] != 0; i++) {
+            if (bloc[i] >= 32 && bloc[i] < 127 && bloc[i] != ';') {
+                sortie[n++] = bloc[i];
+            }
+        }
+    }
+    sortie[n] = '\0';
+}
+
+bool ecrireCarte()
+{
+    if (!viderCarte()) {
+        return false;
+    }
+    byte bloc[18];
+    memset(bloc, 0, sizeof(bloc));
+    snprintf((char *)bloc, 16, "AUREA:%s", progId);
+    if (lecteur.MIFARE_Write(4, bloc, 16) != MFRC522::STATUS_OK) {
+        return false;
+    }
+    memset(bloc, 0, sizeof(bloc));
+    strncpy((char *)bloc, progNom, 15);
+    return lecteur.MIFARE_Write(5, bloc, 16) == MFRC522::STATUS_OK;
+}
+#endif
 
 void lireBadge()
 {
@@ -317,9 +481,24 @@ void lireBadge()
         n += 2;
     }
     uid[n] = '\0';
+    char donnees[36];
+    donnees[0] = '\0';
+    bool echec = false;
+    if (mode == MODE_PROG) {
+        echec = !ecrireCarte();
+    } else if (mode == MODE_FORMAT) {
+        echec = !viderCarte();
+    } else if (mode == MODE_LECTURE) {
+        lireCarte(donnees);
+    }
     lecteur.PICC_HaltA();
     lecteur.PCD_StopCrypto1();
-    envoyer(uid);
+    if (echec) {
+        jouer(SON_REFUS, 2);
+        message(ROUGE, ICONE_REFUS, "ECRITURE IMPOSSIBLE", "Carte", "Autre carte");
+        return;
+    }
+    envoyer(uid, mode == MODE_LECTURE ? donnees : NULL);
 #endif
 }
 
@@ -331,8 +510,10 @@ void setup()
     digitalWrite(PIN_SS, HIGH);
     porte.attach(PIN_SERVO);
     porte.write(PORTE_FERMEE);
+#if ECRAN
     ecranTft.begin();
     ecranTft.setRotation(1);
+#endif
     cadre();
 #if SIMULATION
     for (byte i = 0; i < 3; i++) {

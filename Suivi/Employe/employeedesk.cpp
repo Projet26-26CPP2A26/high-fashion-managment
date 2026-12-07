@@ -8,6 +8,11 @@
 #include "taskcatalog.h"
 #include "timecard.h"
 #include "icons.h"
+#include "badgelink.h"
+#include "badgeservice.h"
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -900,8 +905,63 @@ void EmployeeDesk::finish(const QString &reason)
     m_store.addEntry(m_session.name, m_employee.name(), m_session.via, QStringLiteral("DEPART"));
 }
 
+void EmployeeDesk::askBadge()
+{
+    if (m_badgeExit || m_finished) {
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Scannez votre badge"));
+    auto *form = new QFormLayout(&dialog);
+    auto *text = new QLabel(QStringLiteral("Pour quitter le bureau, présentez votre badge au lecteur.\nTravail aujourd'hui : ")
+        + clockText(m_baseWork + m_session.work));
+    text->setWordWrap(true);
+    text->setMinimumWidth(320);
+    form->addRow(text);
+    auto *buttons = new QDialogButtonBox;
+    buttons->addButton(QStringLiteral("Rester"), QDialogButtonBox::RejectRole);
+    if (m_virtualBadge) {
+        QPushButton *swipe = buttons->addButton(QStringLiteral("Badge virtuel"), QDialogButtonBox::AcceptRole);
+        connect(swipe, &QPushButton::clicked, &dialog, [this, &dialog] {
+            BadgeService service;
+            const QString reply = service.receive(QStringLiteral("BADGE:") + m_badgeUid);
+            if (reply.startsWith(QStringLiteral("OUT;"))) {
+                BadgeLink::instance().sendWhenReady(QStringLiteral("BYE;") + reply.mid(4));
+                emit BadgeLink::instance().answered(reply);
+            } else {
+                BadgeLink::instance().sendWhenReady(QStringLiteral("BYE;")
+                    + BadgeService::plain(m_employee.name().section(' ', 0, 0), 10) + QStringLiteral(";")
+                    + clockText(m_baseWork + m_session.work));
+            }
+            dialog.accept();
+        });
+    }
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    form->addRow(buttons);
+    m_badgeExit = &dialog;
+    const bool scanned = DialogSkin::run(dialog) == QDialog::Accepted;
+    m_badgeExit = nullptr;
+    if (!scanned) {
+        m_logout = false;
+        return;
+    }
+    m_logout = true;
+    finish(QStringLiteral("Départ par badge"));
+    close();
+}
+
+void EmployeeDesk::setBadge(const QString &uid, bool virtualBadge)
+{
+    m_badgeUid = uid;
+    m_virtualBadge = virtualBadge;
+}
+
 void EmployeeDesk::leaveByBadge()
 {
+    if (m_badgeExit) {
+        m_badgeExit->accept();
+        return;
+    }
     m_logout = true;
     finish(QStringLiteral("Départ par badge"));
     close();
@@ -909,6 +969,11 @@ void EmployeeDesk::leaveByBadge()
 
 void EmployeeDesk::closeEvent(QCloseEvent *event)
 {
+    if (!m_finished && !m_badgeUid.isEmpty() && (m_virtualBadge || BadgeLink::instance().state() == BadgeLink::On)) {
+        event->ignore();
+        QTimer::singleShot(0, this, &EmployeeDesk::askBadge);
+        return;
+    }
     if (!m_finished) {
         if (!DialogSkin::ask(this, QStringLiteral("Terminer la journée ?"),
                 QStringLiteral("Travail aujourd'hui : ") + clockText(m_baseWork + m_session.work),

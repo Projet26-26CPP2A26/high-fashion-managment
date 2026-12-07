@@ -32,6 +32,8 @@ add_executable(AureaEmployes WIN32 main.cpp
     Suivi/Employe/submitdialog.cpp
     Suivi/Employe/timecard.cpp
     Arduino/badgelink.cpp
+    Arduino/badgewatcher.cpp
+    Arduino/scantoast.cpp
     Arduino/badgepage.cpp
     Arduino/badgeservice.cpp
     Arduino/virtualboard.cpp
@@ -74,6 +76,8 @@ add_executable(AureaEmployes WIN32 main.cpp
     Suivi/Donnees/taskcatalog.h
     Suivi/Employe/timecard.h
     Arduino/badgelink.h
+    Arduino/badgewatcher.h
+    Arduino/scantoast.h
     Arduino/badgepage.h
     Arduino/badgeservice.h
     Arduino/virtualboard.h

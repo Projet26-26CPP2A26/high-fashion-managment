@@ -146,7 +146,8 @@ void VirtualBoard::reply(const QString &line, bool sound)
     const QString type = line.section(';', 0, 0), name = line.section(';', 1, 1), info = line.section(';', 2, 2);
     m_clock.start();
     if (sound) {
-        Sound::play(type == "IN" ? QStringLiteral("arrivee")
+        Sound::play(type == "IN" || type == "INSCRIT" || type == "LU" ? QStringLiteral("arrivee")
+                : type == "VIDE" ? QStringLiteral("depart")
                 : type == "OUT"  ? QStringLiteral("depart")
                 : type == "WAIT" ? QStringLiteral("deja")
                                  : QStringLiteral("refus"));
@@ -162,6 +163,16 @@ void VirtualBoard::reply(const QString &line, bool sound)
     } else if (type == "WAIT") {
         m_mode = Known;
         display(Amber, KnownGlyph, QStringLiteral("DÉJÀ ENREGISTRÉ"), name, QStringLiteral("Déjà pointé"));
+    } else if (type == "LU") {
+        m_mode = Known;
+        display(Green, ValidGlyph, QStringLiteral("BADGE LU"), name, QStringLiteral("Voir l'écran"));
+    } else if (type == "VIDE") {
+        m_mode = Known;
+        display(Gold, ValidGlyph, QStringLiteral("BADGE FORMATÉ"), QStringLiteral("Carte vide"),
+            QStringLiteral("Prête à associer"));
+    } else if (type == "INSCRIT") {
+        m_mode = Known;
+        display(Green, ValidGlyph, QStringLiteral("BADGE PROGRAMMÉ"), name, QStringLiteral("Carte prête"));
     } else if (type == "NO") {
         display(Red, RefusedGlyph, QStringLiteral("ACCÈS REFUSÉ"), name.isEmpty() ? QStringLiteral("Badge inconnu") : name,
             QStringLiteral("Voir l'accueil"));

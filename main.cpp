@@ -1,5 +1,7 @@
 #include "activityboard.h"
 #include "badgelink.h"
+#include "badgewatcher.h"
+#include "scantoast.h"
 #include "badgeservice.h"
 #include "activitystore.h"
 #include "dialogskin.h"
@@ -23,15 +25,39 @@
 #include <QFontDatabase>
 #include <QIcon>
 #include <QLabel>
+#include <QLocalServer>
 #include <QLocale>
 #include <QMessageBox>
 #include <QPointer>
+#include <QProcess>
 #include <QScreen>
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 #include <cstdio>
 #include <memory>
+
+namespace {
+void bringFront(QWidget *window)
+{
+    if (!window) {
+        return;
+    }
+    window->raise();
+    window->activateWindow();
+#ifdef Q_OS_WIN
+    const HWND handle = reinterpret_cast<HWND>(window->winId());
+    if (IsIconic(handle)) {
+        ShowWindow(handle, SW_RESTORE);
+    }
+    keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY, 0);
+    SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    SetForegroundWindow(handle);
+    SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+#endif
+}
+}
 
 int main(int argc, char *argv[])
 {
@@ -67,7 +93,13 @@ int main(int argc, char *argv[])
         "Tester le module Employés sur Oracle (CRUD, données d'essai supprimées) puis quitter."});
     parser.addOption({"oracle", "Conservé pour compatibilité : Oracle est toujours utilisé."});
     parser.addOption({"live", "Utilisation réelle : sans les employés animés de la démonstration."});
+    parser.addOption({"watch", "Surveiller le lecteur de badges quand AUREA est fermé."});
+    parser.addOption({"badge", "Ouvrir la session du titulaire de ce badge.", "uid"});
     parser.process(app);
+    const QStringList forward = parser.isSet("live") ? QStringList{QStringLiteral("--live")} : QStringList();
+    if (parser.isSet("watch")) {
+        return BadgeWatcher::run(forward);
+    }
 
     if (parser.isSet("oracle-test") || parser.isSet("oracle-test-modules")) {
         const OracleCheck::Report report =
@@ -89,6 +121,12 @@ int main(int argc, char *argv[])
         }
     } oracleShutdown;
     app.setQuitOnLastWindowClosed(false);
+    QLocalServer::removeServer(QStringLiteral("AUREA_app"));
+    QLocalServer alive;
+    alive.listen(QStringLiteral("AUREA_app"));
+    QProcess::startDetached(
+        QCoreApplication::applicationFilePath(), QStringList(forward) << QStringLiteral("--watch"), QDir::currentPath());
+    QString pendingBadge = parser.value("badge");
 
     const bool demo = !parser.isSet("live");
     ActivityStore store;
@@ -151,13 +189,13 @@ int main(int argc, char *argv[])
     if (demo && store.setting("admin_badge").isEmpty()) {
         store.saveSetting("admin_badge", "11223344");
     }
-    if (qEnvironmentVariableIsSet("AUREA_WOKWI")) {
-        BadgeLink::instance().startAuto();
-    }
+    BadgeService::setAdmin(store.setting("admin_badge"));
+    BadgeLink::instance().startAuto();
+    ScanToast::install();
     const auto scanLogin = [&store](const QString &text) {
         LoginDialog::BadgeResult out;
         const QString uid = BadgeService::normalize(text);
-        if (!uid.isEmpty() && uid == store.setting("admin_badge")) {
+        if (!uid.isEmpty() && uid == BadgeService::admin()) {
             out.role = LoginDialog::Admin;
             out.name = QStringLiteral("Responsable RH");
             out.reply = QStringLiteral("IN;Admin;") + QTime::currentTime().toString("HH:mm");
@@ -189,7 +227,7 @@ int main(int argc, char *argv[])
         };
         login->badgeList = [&store] {
             QVector<QPair<QString, QString>> list;
-            const QString admin = store.setting("admin_badge");
+            const QString admin = BadgeService::admin();
             if (admin.size() > 3) {
                 list.append(qMakePair(admin, QStringLiteral("Responsable RH")));
             }
@@ -217,12 +255,25 @@ int main(int argc, char *argv[])
             overlay = nullptr;
         } else {
             login->start();
+            if (!pendingBadge.isEmpty()) {
+                QTimer::singleShot(150, login.get(), [l = login.get()] {
+                    bringFront(l);
+                });
+            }
         }
         auto *early = new QTimer(login.get());
-        QObject::connect(early, &QTimer::timeout, early, [early, &warm] {
+        QObject::connect(early, &QTimer::timeout, early, [early, &warm, &pendingBadge, l = login.get()] {
             if (warm->isFinished()) {
                 early->stop();
                 OracleConnection::instance().open();
+                if (!pendingBadge.isEmpty()) {
+                    const QString uid = pendingBadge;
+                    pendingBadge.clear();
+                    QTimer::singleShot(1200, l, [l, uid] {
+                        bringFront(l);
+                        l->scanBadge(QStringLiteral("BADGE:") + uid, false, true);
+                    });
+                }
             }
         });
         early->start(400);
@@ -292,10 +343,15 @@ int main(int argc, char *argv[])
             const int ever = store.countSessions(employee.reference(), QDate()),
                       before = store.countSessions(employee.reference(), today);
             desk.reset(new EmployeeDesk(store, employee, via));
+            if (login->usedBadge()) {
+                desk->setBadge(login->badgeUid(), login->virtualBadge());
+            }
             BadgeLink::instance().receiver = [&desk, &store, employee](const QString &line) {
                 BadgeService service;
-                service.adminUid = store.setting("admin_badge");
                 const QString uid = BadgeService::normalize(line.section(':', 1));
+                if (uid.isEmpty() || service.employeeOf(uid) != employee.id()) {
+                    return QStringLiteral("NO;Autre badge");
+                }
                 const QString reply = service.receive(line);
                 if (reply.startsWith("OUT;") && service.employeeOf(uid) == employee.id() && desk) {
                     QTimer::singleShot(Motion::Base, desk.get(), [d = desk.get()] {
@@ -322,6 +378,7 @@ int main(int argc, char *argv[])
             MorphOverlay::prepare(desk.get());
             Fx::steady(desk.get());
             desk->showMaximized();
+            bringFront(desk.get());
             MorphOverlay::breathe();
             overlay->setMessage(
                 Greeting::hello(ever, before, firstName), Greeting::tasks(store.tasks(employee.reference())));
@@ -345,6 +402,7 @@ int main(int argc, char *argv[])
             MorphOverlay::prepare(window.get());
             Fx::steady(window.get());
             window->showMaximized();
+            bringFront(window.get());
             MorphOverlay::breathe();
             auto *board = window->findChild<ActivityBoard *>();
             overlay->setMessage(Greeting::hello(ever, before, QStringLiteral("responsable RH")),

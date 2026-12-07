@@ -12,6 +12,7 @@ class ActivityLog;
 class TimeCard;
 class QHBoxLayout;
 class QVBoxLayout;
+class QDialog;
 
 class EmployeeDesk : public QMainWindow {
     Q_OBJECT
@@ -29,6 +30,7 @@ public:
     void tick(const QDateTime &now, int idleSeconds);
     void finish(const QString &reason);
     void leaveByBadge();
+    void setBadge(const QString &uid, bool virtualBadge);
     void showPage(int index);
     bool submitTask(const QString &note, const QString &file);
     int workToday() const
@@ -64,6 +66,7 @@ private:
     void flipTimes();
     TimeCard *timeCard();
     void track(const QString &state, int seconds);
+    void askBadge();
 
     ActivityStore &m_store;
     Employee m_employee;
@@ -90,4 +93,7 @@ private:
     QLabel *m_details, *m_quality;
     int m_stepsFor = -1;
     ActivityLog *m_log;
+    QDialog *m_badgeExit = nullptr;
+    QString m_badgeUid;
+    bool m_virtualBadge = false;
 };

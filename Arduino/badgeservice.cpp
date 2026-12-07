@@ -13,6 +13,24 @@ QString BadgeService::normalize(const QString &uid)
     return valid.match(out).hasMatch() ? out : QString();
 }
 
+namespace {
+QString &adminBadge()
+{
+    static QString uid;
+    return uid;
+}
+}
+
+QString BadgeService::admin()
+{
+    return adminBadge();
+}
+
+void BadgeService::setAdmin(const QString &uid)
+{
+    adminBadge() = uid;
+}
+
 QString BadgeService::cardName(const QString &uid)
 {
     QSqlQuery q;
@@ -21,7 +39,7 @@ QString BadgeService::cardName(const QString &uid)
     if (q.exec() && q.next()) {
         return QStringLiteral("Badge de ") + q.value(0).toString();
     }
-    if (uid == "11223344") {
+    if (!uid.isEmpty() && uid == admin()) {
         return QStringLiteral("Badge du responsable RH");
     }
     return QStringLiteral("Test accès non autorisé");
@@ -111,7 +129,7 @@ QString BadgeService::enter(const QString &text)
 
 QString BadgeService::scan(const QString &uid)
 {
-    if (!adminUid.isEmpty() && uid == adminUid) {
+    if (!admin().isEmpty() && uid == admin()) {
         emit adminScanned();
         return QStringLiteral("IN;Admin;") + QTime::currentTime().toString("HH:mm");
     }

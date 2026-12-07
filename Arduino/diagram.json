@@ -11,14 +11,14 @@
   "connections": [
     [ "uno:5V", "tft:VCC", "red", [] ],
     [ "uno:GND.2", "tft:GND", "black", [] ],
-    [ "uno:7", "tft:CS", "orange", [] ],
+    [ "uno:A1", "tft:CS", "orange", [] ],
     [ "uno:A0", "tft:RST", "white", [] ],
     [ "uno:5", "tft:D/C", "green", [] ],
     [ "uno:11", "tft:MOSI", "cyan", [] ],
     [ "uno:13", "tft:SCK", "yellow", [] ],
     [ "uno:5V", "tft:LED", "red", [] ],
     [ "uno:12", "tft:MISO", "magenta", [] ],
-    [ "uno:8", "bz:2", "purple", [ "v-25", "*", "v15" ] ],
+    [ "uno:7", "bz:2", "purple", [ "v-25", "*", "v15" ] ],
     [ "uno:GND.1", "bz:1", "black", [ "v-15", "*", "v25" ] ],
     [ "uno:6", "sv:PWM", "gold", [ "v-35", "*", "h-15" ] ],
     [ "uno:5V", "sv:V+", "red", [ "v25", "*", "h-25" ] ],
@@ -27,7 +27,7 @@
     [ "uno:13", "rfid:SCK", "yellow", [ "v-65", "*", "h-65" ] ],
     [ "uno:11", "rfid:MOSI", "cyan", [ "v-55", "*", "h-55" ] ],
     [ "uno:12", "rfid:MISO", "magenta", [ "v-45", "*", "h-45" ] ],
-    [ "uno:9", "rfid:RST", "white", [ "v-85", "*", "h-85" ] ],
+    [ "uno:8", "rfid:RST", "white", [ "v-85", "*", "h-85" ] ],
     [ "uno:3.3V", "rfid:3.3V", "red", [ "v75", "*", "h-25" ] ],
     [ "uno:GND.2", "rfid:GND", "black", [ "v85", "*", "h-35" ] ]
   ]

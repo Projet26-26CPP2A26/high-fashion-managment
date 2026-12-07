@@ -193,7 +193,7 @@ QString AdminAssistant::badgeAction(const QJsonObject &args, const Employee &who
         return QString();
     }
     const QString given = args.value("badge").toString().trimmed();
-    const QString admin = store.setting("admin_badge");
+    const QString admin = BadgeService::admin();
     QString uid = given.isEmpty() ? QString() : badgeFrom(given);
     if (given.isEmpty()) {
         for (const QString &c : Cards) {

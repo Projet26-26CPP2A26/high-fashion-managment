@@ -25,7 +25,8 @@ public:
     QString enter(const QString &uid);
     int employeeOf(const QString &uid);
     bool inside(int employeeId);
-    QString adminUid;
+    static QString admin();
+    static void setAdmin(const QString &uid);
     bool assign(const QString &uid, int employeeId);
     bool release(int employeeId);
     QString badgeOf(int employeeId);

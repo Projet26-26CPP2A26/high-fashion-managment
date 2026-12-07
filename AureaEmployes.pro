@@ -27,6 +27,8 @@ SOURCES += \
     Metier/pointage.cpp \
     Metier/statistiques_pdf.cpp \
     Arduino/badgelink.cpp \
+    Arduino/badgewatcher.cpp \
+    Arduino/scantoast.cpp \
     Arduino/badgepage.cpp \
     Arduino/badgeservice.cpp \
     Arduino/virtualboard.cpp \
@@ -72,6 +74,8 @@ HEADERS += \
     Metier/heures.h \
     Metier/pdfexport.h \
     Arduino/badgelink.h \
+    Arduino/badgewatcher.h \
+    Arduino/scantoast.h \
     Arduino/badgepage.h \
     Arduino/badgeservice.h \
     Arduino/virtualboard.h \
