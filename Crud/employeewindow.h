@@ -23,6 +23,7 @@ public:
     void showReviews();
     void showBadges();
     bool ready() const;
+    void logout();
 
     void setSidebarVisible(bool visible);
     QList<QPushButton *> navButtons() const;

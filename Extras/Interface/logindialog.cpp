@@ -5,6 +5,8 @@
 #include "ConnectionAnimation.h"
 #include "badgelink.h"
 #include "icons.h"
+#include "kiosktrailer.h"
+#include "wavehand.h"
 #include "sound.h"
 #include <QComboBox>
 #include <QStackedWidget>
@@ -21,6 +23,14 @@
 #include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
+
+namespace {
+LoginDialog::Mode &storedMode()
+{
+    static LoginDialog::Mode mode = LoginDialog::Unset;
+    return mode;
+}
+}
 
 LoginDialog::Role LoginDialog::authenticate(const QString &user, const QString &password)
 {
@@ -50,7 +60,10 @@ LoginDialog::LoginDialog(QWidget *parent)
         QLabel#welcome { font-size:21pt; font-weight:700; color:white; }
         QLineEdit[wrong="true"] { border:1px solid #b56a6a; }
         QLineEdit { min-height:26px; font-size:11pt; }
-        QPushButton[primary="true"] { min-height:26px; font-size:11pt; })");
+        QPushButton[primary="true"] { min-height:26px; font-size:11pt; }
+        QPushButton#modeChoice { text-align:left; padding:12px 18px; border:1px solid #3a3a3e; border-radius:12px;
+            background:#232326; color:#f3f0ea; font-size:11pt; }
+        QPushButton#modeChoice:hover { border-color:#e2cf9f; background:#2a2a2d; })");
     }
 
     auto *root = new QHBoxLayout(this);
@@ -119,23 +132,41 @@ LoginDialog::LoginDialog(QWidget *parent)
     form->addSpacing(8);
     form->addWidget(note);
     form->addStretch();
-    auto *badge = new QPushButton(QStringLiteral("  Se connecter avec un badge"));
-    badge->setIcon(Icons::nav(Icons::Badge));
+    auto *badge = new QPushButton(QStringLiteral("  Changer de mode de travail"));
+    badge->setIcon(Icons::nav(Icons::Office));
     badge->setIconSize(QSize(18, 18));
     badge->setCursor(Qt::PointingHandCursor);
     badge->setAutoDefault(false);
     badge->setMinimumHeight(42);
     form->insertWidget(form->indexOf(m_button) + 1, badge);
     connect(badge, &QPushButton::clicked, this, [this] {
-        showBadge(true);
+        if (m_role == None && !m_leaving) {
+            setMode(Unset);
+            applyMode(true);
+        }
     });
     auto *account = new QWidget;
     account->setLayout(form);
     m_pages = new QStackedWidget;
     m_pages->addWidget(account);
     m_pages->addWidget(createBadgePanel());
+    m_pages->addWidget(createChoicePanel());
     root->addWidget(m_pages, 1);
     connect(&BadgeLink::instance(), &BadgeLink::stateChanged, this, &LoginDialog::showLink);
+    m_sleep = new QTimer(this);
+    m_sleep->setSingleShot(true);
+    m_sleep->setInterval(9000);
+    connect(m_sleep, &QTimer::timeout, this, &LoginDialog::rest);
+    connect(&BadgeLink::instance(), &BadgeLink::presenceChanged, this, [this](bool nearby) {
+        if (mode() != Office || m_role != None || m_leaving) {
+            return;
+        }
+        if (nearby) {
+            wake();
+        } else {
+            m_sleep->start();
+        }
+    });
     showLink();
     connect(m_button, &QPushButton::clicked, this, &LoginDialog::submit);
     Fx::steady(this);
@@ -216,13 +247,148 @@ void LoginDialog::leave(int delay)
     });
 }
 
-QWidget *LoginDialog::createBadgePanel()
+LoginDialog::Mode LoginDialog::mode()
+{
+    return storedMode();
+}
+
+void LoginDialog::setMode(Mode mode)
+{
+    storedMode() = mode;
+}
+
+QWidget *LoginDialog::createChoicePanel()
 {
     auto *panel = new QWidget;
     auto *box = new QVBoxLayout(panel);
     box->setContentsMargins(62, 40, 62, 40);
+    box->setSpacing(10);
+    box->addStretch();
+    auto *title = new QLabel(QStringLiteral("Bienvenue"));
+    title->setObjectName("welcome");
+    auto *hint = new QLabel(QStringLiteral("Choisissez votre mode de travail."));
+    hint->setProperty("muted", true);
+    box->addWidget(title);
+    box->addWidget(hint);
+    box->addSpacing(18);
+    m_choiceLines = {title, hint};
+    const auto option = [this, box](Icons::Kind icon, const QString &name, const QString &detail, Mode chosen) {
+        auto *button = new QPushButton(QStringLiteral("  ") + name + QStringLiteral("\n  ") + detail);
+        button->setObjectName("modeChoice");
+        button->setIcon(Icons::nav(icon, QColor("#e2cf9f"), QColor("#1c1c1e")));
+        button->setIconSize(QSize(26, 26));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setAutoDefault(false);
+        button->setMinimumHeight(78);
+        connect(button, &QPushButton::clicked, this, [this, chosen] {
+            setMode(chosen);
+            applyMode(true);
+        });
+        box->addWidget(button);
+        m_choiceLines << button;
+    };
+    option(Icons::Online, QStringLiteral("Travail en ligne"), QStringLiteral("Identifiant et mot de passe"),
+        Online);
+    box->addSpacing(4);
+    option(Icons::Office, QStringLiteral("Travail au bureau"), QStringLiteral("Badge au lecteur"), Office);
+    box->addStretch();
+    return panel;
+}
+
+void LoginDialog::applyMode(bool animated)
+{
+    const auto go = [this, animated](int index) {
+        if (animated && isVisible()) {
+            Fx::switchPage(m_pages, index);
+        } else {
+            m_pages->setCurrentIndex(index);
+        }
+    };
+    m_sleep->stop();
+    if (mode() == Unset) {
+        go(2);
+        BadgeLink::instance().receiver = [this](const QString &line) {
+            setMode(Office);
+            return scanBadge(line, true);
+        };
+        return;
+    }
+    if (mode() == Online) {
+        go(0);
+        BadgeLink::instance().receiver = [](const QString &) {
+            return QStringLiteral("NO;Mode en ligne");
+        };
+        m_user->setFocus();
+        return;
+    }
+    listen();
+    showBadge(true);
+    resetBadgeText();
+    const bool nearby = BadgeLink::instance().presence();
+    m_kiosk->setCurrentIndex(nearby ? 1 : 0);
+    m_kioskBar->setVisible(nearby);
+    go(1);
+}
+
+void LoginDialog::resetBadgeText()
+{
+    m_badgeTitle->setText(QStringLiteral("Scannez votre badge"));
+    m_badgeText->setText(QStringLiteral("Posez votre badge sur le lecteur."));
+}
+
+void LoginDialog::wake()
+{
+    m_sleep->stop();
+    if (m_kiosk->currentIndex() != 1) {
+        if (m_badge->mode() != BadgeAnimation::Checking && m_role == None) {
+            resetBadgeText();
+        }
+        m_kiosk->setCurrentIndex(1);
+        m_kioskBar->show();
+        m_wave->replay();
+        int delay = 0;
+        for (QWidget *w : QList<QWidget *>{m_badgeTitle, m_badgeText, m_badge, m_kioskBar}) {
+            Fx::reveal(w, delay, Motion::Base);
+            delay += Motion::Step;
+        }
+    }
+    if (!BadgeLink::instance().presence()) {
+        m_sleep->start();
+    }
+}
+
+void LoginDialog::rest()
+{
+    if (mode() != Office || m_role != None || m_leaving || BadgeLink::instance().presence()
+        || m_badge->mode() == BadgeAnimation::Checking) {
+        return;
+    }
+    if (m_kiosk->currentIndex() != 0) {
+        m_kioskBar->hide();
+        Fx::switchPage(m_kiosk, 0);
+    }
+}
+
+QWidget *LoginDialog::createBadgePanel()
+{
+    auto *panel = new QWidget;
+    auto *outer = new QVBoxLayout(panel);
+    outer->setContentsMargins(40, 30, 40, 24);
+    outer->setSpacing(8);
+    m_kiosk = new QStackedWidget;
+    m_trailer = new KioskTrailer;
+    m_trailer->woken = [this] {
+        wake();
+    };
+    m_kiosk->addWidget(m_trailer);
+    auto *scan = new QWidget;
+    auto *box = new QVBoxLayout(scan);
+    box->setContentsMargins(22, 10, 22, 10);
     box->setSpacing(8);
     box->addStretch();
+    m_kiosk->addWidget(scan);
+    outer->addWidget(m_kiosk, 1);
+    m_wave = new WaveHand;
     m_badgeTitle = new QLabel;
     m_badgeTitle->setObjectName("welcome");
     m_badgeTitle->setAlignment(Qt::AlignCenter);
@@ -234,31 +400,41 @@ QWidget *LoginDialog::createBadgePanel()
     m_linkText = new QLabel;
     m_linkText->setProperty("muted", true);
     auto *link = new QHBoxLayout;
-    link->addStretch();
+    link->setSpacing(6);
     link->addWidget(m_light);
     link->addWidget(m_linkText);
-    link->addStretch();
     m_badges = new QComboBox;
+    m_badges->setToolTip(QStringLiteral("Badge virtuel pour les essais sans carte"));
     m_scanButton = new QPushButton(QStringLiteral("Passer"));
     m_scanButton->setProperty("primary", true);
     m_scanButton->setAutoDefault(false);
     auto *row = new QHBoxLayout;
     row->addWidget(m_badges, 1);
     row->addWidget(m_scanButton);
-    auto *back = new QPushButton(QStringLiteral("Utiliser un identifiant"));
+    auto *back = new QPushButton(QStringLiteral("Changer de mode"));
     back->setCursor(Qt::PointingHandCursor);
     back->setAutoDefault(false);
+    auto *test = new QLabel(QStringLiteral("Essai sans carte"));
+    test->setProperty("muted", true);
+    box->addWidget(m_wave, 0, Qt::AlignHCenter);
     box->addWidget(m_badgeTitle);
     box->addWidget(m_badgeText);
     box->addWidget(m_badge);
-    box->addLayout(link);
     box->addSpacing(10);
+    box->addWidget(test);
     box->addLayout(row);
-    box->addWidget(back);
     box->addStretch();
+    m_kioskBar = new QWidget;
+    auto *bottom = new QHBoxLayout(m_kioskBar);
+    bottom->setContentsMargins(0, 0, 0, 0);
+    bottom->addLayout(link);
+    bottom->addStretch();
+    bottom->addWidget(back);
+    outer->addWidget(m_kioskBar);
     connect(back, &QPushButton::clicked, this, [this] {
-        if (m_role == None) {
-            showBadge(false);
+        if (m_role == None && !m_leaving && m_badge->mode() != BadgeAnimation::Checking) {
+            setMode(Unset);
+            applyMode(true);
         }
     });
     connect(m_scanButton, &QPushButton::clicked, this, [this] {
@@ -278,8 +454,6 @@ void LoginDialog::showLink()
 void LoginDialog::showBadge(bool on)
 {
     if (on) {
-        m_badgeTitle->setText(QStringLiteral("Badge"));
-        m_badgeText->setText(QStringLiteral("Présentez votre badge au lecteur."));
         if (badgeList) {
             m_badges->clear();
             for (const auto &b : badgeList()) {
@@ -299,6 +473,7 @@ QString LoginDialog::scanBadge(const QString &line, bool board, bool real)
     if (m_pages->currentIndex() != 1) {
         showBadge(true);
     }
+    wake();
     m_badge->present();
     m_badgeText->setText(QStringLiteral("Vérification…"));
     m_scanButton->setEnabled(false);
@@ -356,8 +531,10 @@ void LoginDialog::answerBadge(const BadgeResult &result)
         if (m_role != None) {
             return;
         }
-        m_badgeTitle->setText(QStringLiteral("Badge"));
-        m_badgeText->setText(QStringLiteral("Présentez votre badge au lecteur."));
+        resetBadgeText();
+        if (!BadgeLink::instance().presence()) {
+            m_sleep->start();
+        }
     });
 }
 
@@ -377,7 +554,7 @@ void LoginDialog::listen()
 
 void LoginDialog::arriveFrom(MorphOverlay *overlay)
 {
-    listen();
+    applyMode(false);
     m_scene->skipIntro();
     m_scene->setLogoVisible(false);
     QTimer::singleShot(0, this, [this, overlay] {
@@ -411,10 +588,10 @@ void LoginDialog::reject()
 
 void LoginDialog::start()
 {
-    listen();
+    applyMode(false);
     Fx::openWindow(this);
     int delay = 120;
-    for (QWidget *w : std::as_const(m_lines)) {
+    for (QWidget *w : mode() == Unset ? m_choiceLines : m_lines) {
         Fx::reveal(w, delay);
         delay += Motion::Step;
     }

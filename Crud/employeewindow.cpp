@@ -165,10 +165,7 @@ EmployeeWindow::EmployeeWindow(ActivityStore &store, bool demo, QWidget *parent)
     logout->setMinimumHeight(44);
     logout->setCursor(Qt::PointingHandCursor);
     ui->sidebarLayout->addWidget(logout);
-    connect(logout, &QPushButton::clicked, this, [this] {
-        logoutRequested = true;
-        close();
-    });
+    connect(logout, &QPushButton::clicked, this, &EmployeeWindow::logout);
     employeeModule->findChild<QTabWidget *>("employeeTabs")->tabBar()->hide();
     ui->logo->setPixmap(QPixmap(QStringLiteral(":/assets/logo_aurea.png"))
             .scaled(70, 70, Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -247,6 +244,12 @@ void EmployeeWindow::closeEvent(QCloseEvent *event)
     }
     emit closed(logoutRequested);
 }
+void EmployeeWindow::logout()
+{
+    logoutRequested = true;
+    close();
+}
+
 bool EmployeeWindow::ready() const
 {
     return employeeModule->ready();

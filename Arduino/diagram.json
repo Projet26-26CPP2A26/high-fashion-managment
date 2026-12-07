@@ -6,7 +6,8 @@
     { "type": "wokwi-ili9341", "id": "tft", "top": -360, "left": 60, "rotate": 90, "attrs": {} },
     { "type": "board-mfrc522", "id": "rfid", "top": 60, "left": -360, "attrs": {} },
     { "type": "wokwi-buzzer", "id": "bz", "top": -140, "left": 400, "attrs": { "mode": "smooth", "volume": "0.12" } },
-    { "type": "wokwi-servo", "id": "sv", "top": 110, "left": 370, "attrs": {} }
+    { "type": "wokwi-servo", "id": "sv", "top": 110, "left": 370, "attrs": {} },
+    { "type": "wokwi-hc-sr04", "id": "us", "top": 280, "left": 60, "attrs": { "distance": "200" } }
   ],
   "connections": [
     [ "uno:5V", "tft:VCC", "red", [] ],
@@ -29,6 +30,10 @@
     [ "uno:12", "rfid:MISO", "magenta", [ "v-45", "*", "h-45" ] ],
     [ "uno:8", "rfid:RST", "white", [ "v-85", "*", "h-85" ] ],
     [ "uno:3.3V", "rfid:3.3V", "red", [ "v75", "*", "h-25" ] ],
-    [ "uno:GND.2", "rfid:GND", "black", [ "v85", "*", "h-35" ] ]
+    [ "uno:GND.2", "rfid:GND", "black", [ "v85", "*", "h-35" ] ],
+    [ "uno:5V", "us:VCC", "red", [ "v40", "*", "v-20" ] ],
+    [ "uno:GND.3", "us:GND", "black", [ "v40", "*", "v-20" ] ],
+    [ "uno:2", "us:TRIG", "orange", [ "v-20", "*", "v-30" ] ],
+    [ "uno:3", "us:ECHO", "green", [ "v-25", "*", "v-35" ] ]
   ]
 }

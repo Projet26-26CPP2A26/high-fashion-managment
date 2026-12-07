@@ -3,6 +3,7 @@
 #include "employeerepository.h"
 #include <QHash>
 #include <QWidget>
+#include <functional>
 
 class QComboBox;
 class QLabel;
@@ -25,6 +26,7 @@ public:
     }
     QHash<int, bool> holders();
     QString virtualScan(const QString &uid);
+    std::function<void()> leave;
 
 signals:
     void attendanceChanged();

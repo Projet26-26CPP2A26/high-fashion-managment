@@ -13,11 +13,17 @@ class BadgeAnimation;
 class LinkLight;
 class QComboBox;
 class QStackedWidget;
+class QTimer;
+class KioskTrailer;
+class WaveHand;
 
 class LoginDialog : public QDialog {
     Q_OBJECT
 public:
     enum Role { None, Admin, EmployeeRole };
+    enum Mode { Unset, Online, Office };
+    static Mode mode();
+    static void setMode(Mode mode);
     explicit LoginDialog(QWidget *parent = nullptr);
     Role role() const
     {
@@ -63,6 +69,11 @@ private:
     void submit();
     void leave(int delay);
     QWidget *createBadgePanel();
+    QWidget *createChoicePanel();
+    void applyMode(bool animated);
+    void wake();
+    void rest();
+    void resetBadgeText();
     void showLink();
     void listen();
     QLineEdit *m_user, *m_password;
@@ -82,6 +93,12 @@ private:
     BadgeAnimation *m_badge;
     LinkLight *m_light;
     QLabel *m_badgeTitle, *m_badgeText, *m_linkText;
+    WaveHand *m_wave;
+    QWidget *m_kioskBar;
     QComboBox *m_badges;
     QPushButton *m_scanButton;
+    QStackedWidget *m_kiosk;
+    KioskTrailer *m_trailer;
+    QTimer *m_sleep;
+    QList<QWidget *> m_choiceLines;
 };

@@ -21,6 +21,10 @@ public:
     {
         return m_text;
     }
+    bool presence() const
+    {
+        return m_presence;
+    }
     bool idle() const
     {
         return !m_serial.isOpen() && m_tcp.state() == QAbstractSocket::UnconnectedState;
@@ -36,6 +40,7 @@ public:
 signals:
     void stateChanged();
     void answered(const QString &reply);
+    void presenceChanged(bool nearby);
 
 private:
     explicit BadgeLink(QObject *parent);
@@ -53,5 +58,6 @@ private:
     QString m_pending;
     qint64 m_pendingAt = 0;
     bool m_hello = false;
+    bool m_presence = false;
     qint64 m_onAt = 0;
 };

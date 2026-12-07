@@ -1,5 +1,6 @@
 #include "activityboard.h"
 #include "badgelink.h"
+#include "badgepage.h"
 #include "badgewatcher.h"
 #include "scantoast.h"
 #include "badgeservice.h"
@@ -127,6 +128,9 @@ int main(int argc, char *argv[])
     QProcess::startDetached(
         QCoreApplication::applicationFilePath(), QStringList(forward) << QStringLiteral("--watch"), QDir::currentPath());
     QString pendingBadge = parser.value("badge");
+    if (!pendingBadge.isEmpty()) {
+        LoginDialog::setMode(LoginDialog::Office);
+    }
 
     const bool demo = !parser.isSet("live");
     ActivityStore store;
@@ -395,6 +399,13 @@ int main(int argc, char *argv[])
                 continue;
             }
             store.logAt(adminName, adminEvent, QDateTime::currentDateTime());
+            if (login->usedBadge()) {
+                if (auto *page = window->findChild<BadgePage *>()) {
+                    page->leave = [w = window.get()] {
+                        w->logout();
+                    };
+                }
+            }
             space = window.get();
             QObject::connect(window.get(), &EmployeeWindow::closed, &loop, [&](bool again) {
                 leave(again, QStringLiteral("À bientôt"), QStringLiteral("Vos données sont enregistrées."));

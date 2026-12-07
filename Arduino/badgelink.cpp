@@ -69,6 +69,10 @@ void BadgeLink::connectWokwi()
 
 void BadgeLink::disconnectLink()
 {
+    if (m_presence) {
+        m_presence = false;
+        emit presenceChanged(false);
+    }
     if (m_auto) {
         m_auto->stop();
     }
@@ -190,6 +194,14 @@ void BadgeLink::process(QIODevice &device)
     while ((end = int(m_buffer.indexOf('\n'))) >= 0) {
         const QString line = QString::fromLatin1(m_buffer.left(end)).trimmed();
         m_buffer.remove(0, end + 1);
+        if (line.contains(QStringLiteral("PRES:"))) {
+            const bool nearby = line.endsWith(QChar('1'));
+            if (nearby != m_presence) {
+                m_presence = nearby;
+                emit presenceChanged(nearby);
+            }
+            continue;
+        }
         if (line == "HELLO") {
             m_hello = true;
         }

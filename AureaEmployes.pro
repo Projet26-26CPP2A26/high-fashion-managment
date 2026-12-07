@@ -58,6 +58,8 @@ SOURCES += \
     Extras/Interface/dialogskin.cpp \
     Extras/Interface/errorbanner.cpp \
     Extras/Interface/logindialog.cpp \
+    Extras/Interface/kiosktrailer.cpp \
+    Extras/Interface/wavehand.cpp \
     Extras/Interface/polish.cpp \
     Extras/Outils/companysimulator.cpp \
     Extras/Outils/oraclecheck.cpp \
@@ -104,6 +106,8 @@ HEADERS += \
     Extras/Interface/greeting.h \
     Extras/Interface/icons.h \
     Extras/Interface/logindialog.h \
+    Extras/Interface/kiosktrailer.h \
+    Extras/Interface/wavehand.h \
     Extras/Interface/polish.h \
     Extras/Interface/sound.h \
     Extras/Interface/uihelpers.h \

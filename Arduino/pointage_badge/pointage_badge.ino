@@ -1,5 +1,6 @@
 #define SIMULATION 0
 #define ECRAN 0
+#define CAPTEUR 1
 
 #include <SPI.h>
 #if ECRAN
@@ -18,13 +19,20 @@ const byte PIN_TFT_DC = 5;
 const byte PIN_TFT_RST = A0;
 const byte PIN_BUZZER = 7;
 const byte PIN_SERVO = 6;
-const byte PIN_BOUTONS[3] = {2, 3, 4};
+const byte PIN_TRIG = 2;
+const byte PIN_ECHO = 3;
+const byte PIN_BOUTONS[3] = {4, 9, A2};
 const char *BADGES_SIMULES[3] = {"04A1B2C3", "04D4E5F6", "0BADBAD0"};
 
 const unsigned long DELAI_REPONSE = 3000;
 const unsigned long DUREE_MESSAGE = 3000;
 const int PORTE_FERMEE = 0;
 const int PORTE_OUVERTE = 90;
+const unsigned long PORTE_MIN = 1500;
+const unsigned long PORTE_MAX = 8000;
+const unsigned long PORTE_SANS_CAPTEUR = 3000;
+const int SEUIL_PROCHE = 70;
+const int SEUIL_LOIN = 90;
 
 class Note {
 public:
@@ -90,6 +98,13 @@ byte mode = MODE_NORMAL;
 char progNom[11] = "";
 char progId[8] = "";
 unsigned long prochainPoint = 0;
+unsigned long debutPorte = 0;
+bool proche = false;
+byte compteProche = 0;
+byte compteLoin = 0;
+unsigned long prochaineMesure = 0;
+unsigned long prochainControle = 0;
+unsigned long prochaineRelance = 30000;
 
 #if ECRAN
 void ecrire(const char *texte, int y, byte taille, uint16_t couleur)
@@ -230,7 +245,67 @@ void ouvrir()
 {
     porte.write(PORTE_OUVERTE);
     porteOuverte = true;
+    debutPorte = millis();
 }
+
+void gererPorte()
+{
+    if (!porteOuverte) {
+        return;
+    }
+    const unsigned long ouvert = millis() - debutPorte;
+#if CAPTEUR
+    if ((ouvert > PORTE_MIN && !proche) || ouvert > PORTE_MAX) {
+        fermer();
+    }
+#else
+    if (ouvert > PORTE_SANS_CAPTEUR) {
+        fermer();
+    }
+#endif
+}
+
+#if CAPTEUR
+void changerPresence(bool present)
+{
+    proche = present;
+    compteProche = 0;
+    compteLoin = 0;
+    Serial.println(present ? "PRES:1" : "PRES:0");
+    if (present && !porteOuverte && !attente && !messageAffiche && notesRestantes == 0) {
+        tone(PIN_BUZZER, 1319, 30);
+        afficher(OR, ICONE_BADGE, "BIENVENUE", "Badge", "Presentez-le");
+    } else if (!present && !attente && !messageAffiche) {
+        accueil();
+    }
+}
+
+void mesurer()
+{
+    if ((long)(millis() - prochaineMesure) < 0) {
+        return;
+    }
+    prochaineMesure = millis() + 100;
+    digitalWrite(PIN_TRIG, LOW);
+    delayMicroseconds(2);
+    digitalWrite(PIN_TRIG, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(PIN_TRIG, LOW);
+    const unsigned long duree = pulseIn(PIN_ECHO, HIGH, 12000);
+    const int distance = duree == 0 ? 999 : int(duree / 58);
+    if (distance < SEUIL_PROCHE) {
+        compteLoin = 0;
+        if (!proche && ++compteProche >= 2) {
+            changerPresence(true);
+        }
+    } else if (distance > SEUIL_LOIN) {
+        compteProche = 0;
+        if (proche && ++compteLoin >= 8) {
+            changerPresence(false);
+        }
+    }
+}
+#endif
 
 void message(uint16_t accent, byte type, const char *titre, const char *nom, const char *info)
 {
@@ -389,6 +464,21 @@ void lireOrdinateur()
 }
 
 #if !SIMULATION
+void controlerLecteur()
+{
+    if (attente || (long)(millis() - prochainControle) < 0) {
+        return;
+    }
+    prochainControle = millis() + 3000;
+    const byte version = lecteur.PCD_ReadRegister(MFRC522::VersionReg);
+    const bool libre = mode == MODE_NORMAL && !messageAffiche && !porteOuverte;
+    if (version == 0x00 || version == 0xFF || (libre && (long)(millis() - prochaineRelance) >= 0)) {
+        lecteur.PCD_Init();
+        prochaineRelance = millis() + 30000;
+    }
+    lecteur.PCD_AntennaOn();
+}
+
 bool authentifier()
 {
     MFRC522::MIFARE_Key cle;
@@ -460,6 +550,11 @@ void lireBadge()
     if (attente || messageAffiche) {
         return;
     }
+#if CAPTEUR
+    if (mode == MODE_NORMAL && !proche) {
+        return;
+    }
+#endif
 #if SIMULATION
     for (byte i = 0; i < 3; i++) {
         bool appuye = digitalRead(PIN_BOUTONS[i]) == LOW;
@@ -523,6 +618,10 @@ void setup()
     SPI.begin();
     lecteur.PCD_Init();
 #endif
+#if CAPTEUR
+    pinMode(PIN_TRIG, OUTPUT);
+    pinMode(PIN_ECHO, INPUT);
+#endif
     Serial.println("HELLO");
     accueil();
 }
@@ -531,6 +630,13 @@ void loop()
 {
     jouerNotes();
     lireOrdinateur();
+#if CAPTEUR
+    mesurer();
+#endif
+    gererPorte();
+#if !SIMULATION
+    controlerLecteur();
+#endif
     if (attente && (long)(millis() - prochainPoint) >= 0) {
         points();
     }
@@ -539,7 +645,6 @@ void loop()
         refuser("PC NON CONNECTE", "Hors ligne", "Reessayez");
     }
     if (messageAffiche && millis() - debutMessage >= DUREE_MESSAGE) {
-        fermer();
         accueil();
     }
     lireBadge();

@@ -626,6 +626,12 @@ QString BadgePage::toolScan(const QString &line)
 
 QString BadgePage::handle(const QString &line, bool mirror)
 {
+    const int at = int(line.indexOf(QStringLiteral("BADGE:")));
+    if (mirror && leave && m_tool == Idle && at >= 0
+        && BadgeService::normalize(line.mid(at + 6).section(';', 0, 0)) == BadgeService::admin()) {
+        QTimer::singleShot(Motion::Base, this, leave);
+        return QStringLiteral("OUT;Admin;") + QTime::currentTime().toString(QStringLiteral("HH:mm"));
+    }
     const QString reply = m_tool != Idle && line.contains(QStringLiteral("BADGE:")) ? toolScan(line.trimmed())
                                                                                     : m_service.receive(line);
     if (mirror && !reply.isEmpty()) {
