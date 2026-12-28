@@ -47,6 +47,9 @@ INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, 
 INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (6, TO_CHAR(SYSDATE - 54, 'YYYY-MM-DD'), 94, 76, 102, 40, 59, 174);
 INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (7, TO_CHAR(SYSDATE - 63, 'YYYY-MM-DD'), 86, 66, 92, 41, 60, 176);
 INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (8, TO_CHAR(SYSDATE - 72, 'YYYY-MM-DD'), 102, 86, 110, 38, 61, 178);
+INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (2, TO_CHAR(SYSDATE - 150, 'YYYY-MM-DD'), 88, 70.5, 96, 40, 60, 166);
+INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (3, TO_CHAR(SYSDATE - 170, 'YYYY-MM-DD'), 98.5, 80.5, 107, 41, 61, 168);
+INSERT INTO mesures(client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur) VALUES (5, TO_CHAR(SYSDATE - 160, 'YYYY-MM-DD'), 92.5, 72, 98.5, 39, 58, 172);
 
 INSERT INTO materials(name, type, color, quantity, minimum, unit, price, supplier, lot) VALUES ('Soie duchesse', 'Tissu', 'Ivoire', 42, 15, 'm', 68, 'Soieries de Lyon', 'L-2026-014');
 INSERT INTO materials(name, type, color, quantity, minimum, unit, price, supplier, lot) VALUES ('Satin de soie', 'Tissu', 'Noir', 8, 12, 'm', 52, 'Soieries de Lyon', 'L-2026-016');
