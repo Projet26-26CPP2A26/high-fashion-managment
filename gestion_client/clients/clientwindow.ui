@@ -453,6 +453,7 @@ AUREA / COLLECTION ATELIER</string></property>
                 <item><widget class="QPushButton" name="btnAjouterMesure"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Enregistrer ces mesures</string></property></widget></item>
                 <item><widget class="QPushButton" name="btnTaille"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Taille recommandée</string></property></widget></item>
                 <item><widget class="QPushButton" name="btnEvolution"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Évolution morphologique</string></property></widget></item>
+                <item><widget class="QPushButton" name="btnAlerteArduino"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Alerte atelier (Arduino)</string></property></widget></item>
                 <item>
                  <spacer name="spacerMes">
                   <property name="orientation"><enum>Qt::Vertical</enum></property>

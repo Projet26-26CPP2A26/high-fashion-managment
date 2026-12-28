@@ -2,6 +2,7 @@
 #include "ui_clientwindow.h"
 #include "client.h"
 #include "icons.h"
+#include "arduino.h"
 
 #include <QDate>
 #include <QDebug>
@@ -113,6 +114,8 @@ ClientWindow::ClientWindow(QWidget *parent)
     connect(ui->comboTri, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ClientWindow::refreshClients);
     connect(ui->comboClientMes, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ClientWindow::refreshMesures);
     connect(ui->tableClients, &QTableWidget::cellDoubleClicked, this, [this] { on_btnModifier_clicked(); });
+
+    m_arduino = new ArduinoBridge(this);
 
     refreshClients();
     showPage(0);
@@ -444,7 +447,22 @@ void ClientWindow::on_btnAjouterMesure_clicked()
     }
 
     refreshMesures();
+    if (m_arduino && m_arduino->isConnected())          // l'atelier est prévenu tout de suite
+        m_arduino->envoyerAlerte(id, ui->comboClientMes->currentText());
     QMessageBox::information(this, "AUREA", "Mesures enregistrées dans l'historique.");
+}
+
+// Qt -> Arduino : écran LCD + drapeau + buzzer de l'atelier
+void ClientWindow::on_btnAlerteArduino_clicked()
+{
+    if (ui->comboClientMes->count() == 0) return;
+    if (!m_arduino || !m_arduino->isConnected()) {
+        QMessageBox::warning(this, "Arduino",
+                             "Arduino non connecté.\n\nBranchez la carte, fermez le Moniteur Série de l'IDE Arduino, "
+                             "puis relancez l'application.");
+        return;
+    }
+    m_arduino->envoyerAlerte(ui->comboClientMes->currentData().toInt(), ui->comboClientMes->currentText());
 }
 
 // métier avancé : taille recommandée à partir de la dernière prise de mesures

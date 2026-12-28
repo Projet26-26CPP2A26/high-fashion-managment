@@ -6,6 +6,7 @@
 
 class QPushButton;
 class QTableWidget;
+class ArduinoBridge;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class ClientWindow; }
@@ -39,6 +40,7 @@ private slots:
     void on_btnModifierMesure_clicked();   // modifier une prise de mesures de l'historique
     void on_btnSupprimerMesure_clicked();  // supprimer une prise de mesures de l'historique
     void on_btnAjouterCommande_clicked();
+    void on_btnAlerteArduino_clicked();  // Qt -> Arduino : alerte retouche du client choisi
     void on_btnEvolution_clicked();      // métier avancé : évolution morphologique
 
     // Data refresh
@@ -65,6 +67,7 @@ private:
     Ui::ClientWindow *ui;
     int m_editId = -1;                  // -1 = ajout, sinon id du client en modification
     QList<QPushButton *> m_nav;
+    ArduinoBridge *m_arduino = nullptr;   // scénario Arduino (Qt -> Arduino)
 };
 
 #endif // CLIENTWINDOW_H
