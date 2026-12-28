@@ -3,12 +3,15 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QDate>
+#include <QDateTime>
 #include <QList>
 #include <QMainWindow>
+#include <QSet>
 #include <QSize>
 #include <QSqlDatabase>
 #include <QString>
 #include <QStringList>
+#include <QSystemTrayIcon>
 #include <QTableWidgetItem>
 #include <QVector>
 #include <QWidget>
@@ -39,10 +42,19 @@ public:
     void setNom(const QString &nom) { m_nom = nom; }
     void setVip(bool vip) { m_vip = vip; }
 
+    // Métier 2 : VIP automatique selon l'historique des commandes (Oracle)
+    static QSet<int> clientsVipAuto();
+    static double cumul(int clientId);
+
+    // Création d'un client depuis le module Commandes (renvoie son id, ou -1 en cas d'erreur)
+    static int creer(const QString &nom, const QString &mail = QString());
+    static QString derniereErreur() { return s_erreur; }
+
 private:
     int m_id = 0;
     QString m_nom;
     bool m_vip = false;
+    static QString s_erreur;
 };
 
 // Classe métier « Commande » : attributs + CRUD
@@ -86,6 +98,14 @@ public:
     static int compterRetards();
     static int livrerPlusUrgente();   // marque « Livrée » la commande en retard la plus urgente, renvoie son id (ou -1)
 
+    // Métier 1 : risque de retard prédictif
+    int joursRestants() const;
+    double heuresEstimees() const;
+    static QSet<int> surcharges(const QVector<AtelierOrder> &cmds);
+
+    // Métier 2 : date de livraison proposée selon la charge de l'atelier
+    static QDate dateLivraisonSuggeree(double heuresDevis);
+
 private:
     int m_id = 0;
     QDate m_date = QDate::currentDate();
@@ -97,6 +117,39 @@ private:
     QString m_statut = QStringLiteral("En attente");
 
     static QString s_erreur;
+};
+
+// Relevé de l'armoire connectée (Arduino -> Qt -> Oracle) : température, humidité, lumière
+class ReleveEnv {
+public:
+    ReleveEnv() = default;
+    ReleveEnv(double temperature, double humidite, int lumiere)
+        : m_temperature(temperature), m_humidite(humidite), m_lumiere(lumiere) {}
+
+    double temperature() const { return m_temperature; }
+    double humidite() const { return m_humidite; }
+    int lumiere() const { return m_lumiere; }
+    double lumierePct() const { return m_lumiere * 100.0 / 1023.0; }
+
+    void setTemperature(double t) { m_temperature = t; }
+    void setHumidite(double h) { m_humidite = h; }
+    void setLumiere(int l) { m_lumiere = l; }
+
+    // Métier : évaluation des conditions de conservation
+    int niveau() const;            // 0 = idéal, 1 = à surveiller, 2 = danger
+    QString diagnostic() const;
+
+    // CRUD (table Oracle releves_env)
+    bool ajouter() const;
+    static QVector<ReleveEnv> afficher(int n, QStringList *heures = nullptr);   // les n derniers, du plus ancien au plus récent
+
+    // Lecture d'une trame série "22.5,58.0,310"
+    static bool depuisLigne(const QString &payload, ReleveEnv &out);
+
+private:
+    double m_temperature = 0;
+    double m_humidite = 0;
+    int m_lumiere = 0;
 };
 
 class AtelierMaterial {
@@ -223,6 +276,7 @@ private slots:
     // commandes
     void addCommande();
     void editCommande();
+    void envoyerAfficheur();
     void deleteCommande();
     void applyCommandeFilter();
     void applyCommandeSort();
@@ -239,6 +293,9 @@ private slots:
     // arduino
     void arduinoTick();
 
+    // alertes J-3 (métier 1)
+    void verifierAlertes();
+
 private:
     bool openDatabase();
     QSqlDatabase ordersDb() const;
@@ -250,6 +307,10 @@ private:
     QVector<AtelierMaterial> loadMatieres() const;
     bool isVip(int clientId) const;
     QString clientLabel(int clientId) const;
+    void traiterReleve(const QString &payload);   // scénario Arduino : relevé de l'armoire à tissus
+    void refreshEnv(bool rechargerCourbe);
+    double valeurTissus() const;
+    void deduireStock();   // métier 2 : décrémente le stock et alerte en cas de seuil atteint
 
     void buildUi();
     QWidget *buildSidebar();
@@ -271,6 +332,7 @@ private:
     QString m_dbPath;
     bool m_ready = false;
     QVector<AtelierClient> m_clients;
+    QSet<int> m_vipAuto;                 // clients devenus VIP selon l'historique
 
     QFrame *m_sidebar = nullptr;
     QStackedWidget *m_pages = nullptr;
@@ -282,6 +344,20 @@ private:
     QLabel *m_footer = nullptr;
     QLineEdit *m_globalSearch = nullptr;
     QLabel *m_dateLabel = nullptr;
+
+    // Alertes J-3
+    QSystemTrayIcon *m_tray = nullptr;
+    QTimer *m_alertTimer = nullptr;
+    // Armoire connectée (Arduino -> Oracle)
+    QLabel *m_envTemp = nullptr, *m_envHum = nullptr, *m_envLum = nullptr;
+    QLabel *m_envEtat = nullptr, *m_envValeur = nullptr;
+    RevenueChart *m_envChart = nullptr;
+    ReleveEnv m_releve;
+    bool m_releveValide = false;
+    QDateTime m_envLastSave;
+    int m_envNiveauPrec = 0;
+
+    QSet<int> m_alertes;                 // commandes déjà signalées
 
     // Tableau de bord
     QLabel *m_statTotal = nullptr, *m_statTotalSub = nullptr;
@@ -311,6 +387,7 @@ private:
     QTableWidget *m_dvTable = nullptr;
     QLabel *m_dvMat = nullptr, *m_dvMO = nullptr, *m_dvSub = nullptr, *m_dvRem = nullptr, *m_dvTotal = nullptr;
     QLabel *m_dvVipLabel = nullptr;
+    QLabel *m_dvLivraison = nullptr;     // date de livraison estimée
     QVector<QuoteLine> m_dvLines;
     int m_dvLastVip = -1;
 

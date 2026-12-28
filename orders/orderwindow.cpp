@@ -1,6 +1,7 @@
 #include "orderwindow.h"
 #include "icons.h"
 #include "pdfexport.h"
+#include "fx.h"
 #include <QApplication>
 #include <QButtonGroup>
 #include <QComboBox>
@@ -19,6 +20,8 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLinearGradient>
@@ -42,6 +45,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
+#include "stockmessage.h"
 
 // ============================================================ Constantes (palette AUREA)
 static const QStringList kStatuts = {QStringLiteral("En attente"), QStringLiteral("En cours"),
@@ -55,6 +59,13 @@ static const QColor kMuted(0x8f, 0x8c, 0x86);
 static const QColor kCardBg(0x23, 0x23, 0x26);
 static const double kRemiseVip = 10.0;
 static const double kTauxHoraire = 35.0;
+// Armoire connectée (DHT22 + photorésistance) : plages idéales pour la soie et la dentelle
+static const double kHumMin = 45.0, kHumMax = 65.0;     // % d'humidité relative
+static const double kTempMin = 15.0, kTempMax = 25.0;   // °C
+static const double kLumMax = 60.0;                     // % de luminosité maximale
+static const double kCapaciteJour = 24.0;        // heures/jour de l'atelier (ex. 3 couturières x 8 h)
+static const double kSeuilVipMontant = 5000.0;   // DT cumulés pour devenir VIP (baisse-le pour la démo, ex. 15)
+static const int    kSeuilVipNb = 5;             // ou nombre de commandes (ex. 3 pour la démo)
 
 // ============================================================ AtelierOrder : CRUD
 QString AtelierOrder::s_erreur;
@@ -121,39 +132,6 @@ QVector<AtelierOrder> AtelierOrder::afficher()
                              QDate::fromString(q.value(6).toString(), Qt::ISODate),
                              q.value(7).toString());
     return list;
-}
-
-bool AtelierOrder::enRetard() const
-{
-    if (m_statut == QStringLiteral("Livrée") || m_statut == QStringLiteral("Terminée"))
-        return false;
-    const int jours = QDate::currentDate().daysTo(m_livraison);
-    if (jours < 0) return true;
-    return m_statut == QStringLiteral("En attente") && jours <= 3;
-}
-
-int AtelierOrder::compterRetards()
-{
-    int n = 0;
-    for (const AtelierOrder &c : afficher())
-        if (c.enRetard()) ++n;
-    return n;
-}
-
-int AtelierOrder::livrerPlusUrgente()
-{
-    AtelierOrder cible;
-    bool trouve = false;
-    for (const AtelierOrder &c : afficher()) {
-        if (!c.enRetard()) continue;
-        if (!trouve || c.livraison() < cible.livraison()) {
-            cible = c;
-            trouve = true;
-        }
-    }
-    if (!trouve) return -1;
-    cible.setStatut(QStringLiteral("Livrée"));
-    return cible.modifier() ? cible.id() : -1;
 }
 
 // ============================================================ Utilitaires
@@ -360,7 +338,8 @@ private:
     Icons::Kind m_icon;
 };
 
-static Suivi suiviFor(const AtelierOrder &c)
+// Règle de base : date de livraison + statut
+static Suivi suiviBase(const AtelierOrder &c)
 {
     const int jours = QDate::currentDate().daysTo(c.livraison());
 
@@ -375,6 +354,252 @@ static Suivi suiviFor(const AtelierOrder &c)
     }
     if (jours <= 2) return {QStringLiteral("À risque · J-%1").arg(jours), kOrange, 1};
     return {QStringLiteral("À temps"), kVert, 0};
+}
+
+// Métier 1 : ajoute la détection de surcharge de l'atelier (prédictif)
+static Suivi suiviFor(const AtelierOrder &c, bool surcharge = false)
+{
+    Suivi s = suiviBase(c);
+    if (s.niveau() == 0 && surcharge && c.statut() != QLatin1String("Livrée")
+        && c.statut() != QLatin1String("Terminée"))
+        return {QStringLiteral("Surcharge atelier"), kOrange, 1};
+    return s;
+}
+
+// ------------------------------------------------ Métiers (AtelierOrder)
+// Même règle que l'affichage : l'Arduino et l'écran comptent donc les mêmes retards
+bool AtelierOrder::enRetard() const
+{
+    return suiviBase(*this).niveau() == 2;
+}
+
+int AtelierOrder::compterRetards()
+{
+    int n = 0;
+    for (const AtelierOrder &c : afficher())
+        if (c.enRetard()) ++n;
+    return n;
+}
+
+int AtelierOrder::livrerPlusUrgente()
+{
+    AtelierOrder cible;
+    bool trouve = false;
+    for (const AtelierOrder &c : afficher()) {
+        if (!c.enRetard()) continue;
+        if (!trouve || c.livraison() < cible.livraison()) {
+            cible = c;
+            trouve = true;
+        }
+    }
+    if (!trouve) return -1;
+    cible.setStatut(QStringLiteral("Livrée"));
+    return cible.modifier() ? cible.id() : -1;
+}
+
+int AtelierOrder::joursRestants() const
+{
+    return QDate::currentDate().daysTo(m_livraison);
+}
+
+// Estimation : la moitié du montant correspond à de la main-d'œuvre
+double AtelierOrder::heuresEstimees() const
+{
+    return (m_montant * 0.5) / kTauxHoraire;
+}
+
+// Commandes que l'atelier ne pourra pas finir à temps vu la charge cumulée
+QSet<int> AtelierOrder::surcharges(const QVector<AtelierOrder> &cmds)
+{
+    QVector<AtelierOrder> ouvertes;
+    for (const AtelierOrder &c : cmds)
+        if (c.statut() != QLatin1String("Livrée") && c.statut() != QLatin1String("Terminée"))
+            ouvertes << c;
+    std::sort(ouvertes.begin(), ouvertes.end(),
+              [](const AtelierOrder &a, const AtelierOrder &b) { return a.livraison() < b.livraison(); });
+
+    QSet<int> risque;
+    double charge = 0;
+    for (const AtelierOrder &c : ouvertes) {
+        charge += c.heuresEstimees() * (c.statut() == QLatin1String("En cours") ? 0.5 : 1.0);
+        const int jours = std::max(0, c.joursRestants());
+        if (charge > jours * kCapaciteJour) risque.insert(c.id());
+    }
+    return risque;
+}
+
+// Métier 2 : date de livraison proposée selon la charge de l'atelier
+QDate AtelierOrder::dateLivraisonSuggeree(double heuresDevis)
+{
+    double charge = 0;
+    for (const AtelierOrder &c : afficher())
+        if (c.statut() != QLatin1String("Livrée") && c.statut() != QLatin1String("Terminée"))
+            charge += c.heuresEstimees() * (c.statut() == QLatin1String("En cours") ? 0.5 : 1.0);
+
+    // le plus long des deux : travail propre à la commande (6 h/jour) ou file d'attente de l'atelier
+    int ouvres = std::max(int(std::ceil(heuresDevis / 6.0)),
+                          int(std::ceil((charge + heuresDevis) / kCapaciteJour)));
+    ouvres = std::max(ouvres, 3);
+
+    QDate d = QDate::currentDate();
+    while (ouvres > 0) {
+        d = d.addDays(1);
+        if (d.dayOfWeek() <= 5) --ouvres;   // on saute samedi et dimanche
+    }
+    return d;
+}
+
+// ------------------------------------------------ Métiers (AtelierClient) : VIP automatique
+QSet<int> AtelierClient::clientsVipAuto()
+{
+    QSet<int> vip;
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("oracle"), false));
+    if (!q.exec(QStringLiteral("SELECT client_id, COALESCE(SUM(montant),0), COUNT(*) "
+                               "FROM commandes_atelier GROUP BY client_id")))
+        return vip;
+    while (q.next())
+        if (q.value(1).toDouble() >= kSeuilVipMontant || q.value(2).toInt() >= kSeuilVipNb)
+            vip.insert(q.value(0).toInt());
+    return vip;
+}
+
+double AtelierClient::cumul(int clientId)
+{
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("oracle"), false));
+    q.prepare(QStringLiteral("SELECT COALESCE(SUM(montant),0) FROM commandes_atelier WHERE client_id = ?"));
+    q.addBindValue(clientId);
+    return (q.exec() && q.next()) ? q.value(0).toDouble() : 0.0;
+}
+
+// ------------------------------------------------ Nouveau client
+QString AtelierClient::s_erreur;
+
+int AtelierClient::creer(const QString &nom, const QString &mail)
+{
+    QSqlDatabase db = QSqlDatabase::database(QSqlDatabase::defaultConnection, false);
+
+    // Colonnes de base + toute colonne obligatoire (NOT NULL sans valeur par défaut) de la table clients
+    QStringList cols = {QStringLiteral("nom"), QStringLiteral("categorie")};
+    QVariantList vals = {nom, QStringLiteral("Standard")};
+    QSqlQuery info(db);
+    if (info.exec(QStringLiteral("PRAGMA table_info(clients)"))) {
+        while (info.next()) {
+            const QString col = info.value(1).toString();
+            const QString type = info.value(2).toString().toUpper();
+            const bool notNull = info.value(3).toInt() == 1;
+            const bool hasDefault = !info.value(4).isNull();
+            const bool pk = info.value(5).toInt() > 0;
+            if (col.compare(QLatin1String("nom"), Qt::CaseInsensitive) == 0
+                || col.compare(QLatin1String("categorie"), Qt::CaseInsensitive) == 0)
+                continue;
+            if (col.compare(QLatin1String("mail"), Qt::CaseInsensitive) == 0) {
+                cols << col;
+                vals << (mail.isEmpty() ? QStringLiteral("") : mail);
+            } else if (notNull && !hasDefault && !pk) {
+                cols << col;
+                if (type.contains(QLatin1String("INT")) || type.contains(QLatin1String("REAL"))
+                    || type.contains(QLatin1String("NUM")) || type.contains(QLatin1String("DOUBLE")))
+                    vals << 0;
+                else
+                    vals << QStringLiteral("");
+            }
+        }
+    }
+
+    QSqlQuery q(db);
+    q.prepare(QStringLiteral("INSERT INTO clients (%1) VALUES (%2)")
+                  .arg(cols.join(QStringLiteral(", ")),
+                       QStringList(cols.size(), QStringLiteral("?")).join(QStringLiteral(", "))));
+    for (const QVariant &v : vals) q.addBindValue(v);
+    if (!q.exec()) {
+        s_erreur = q.lastError().text();
+        return -1;
+    }
+    int id = q.lastInsertId().toInt();
+    if (id <= 0) {   // certains pilotes ne renvoient pas l'id : on le relit
+        QSqlQuery m(db);
+        m.prepare(QStringLiteral("SELECT MAX(id) FROM clients WHERE nom = ?"));
+        m.addBindValue(nom);
+        if (m.exec() && m.next()) id = m.value(0).toInt();
+    }
+    if (id <= 0) {
+        s_erreur = QStringLiteral("Client créé, mais identifiant introuvable.");
+        return -1;
+    }
+    return id;
+}
+
+// ------------------------------------------------ Armoire connectée (ReleveEnv)
+int ReleveEnv::niveau() const
+{
+    if (m_humidite < kHumMin - 10 || m_humidite > kHumMax + 10
+        || m_temperature < kTempMin - 5 || m_temperature > kTempMax + 5)
+        return 2;
+    if (m_humidite < kHumMin || m_humidite > kHumMax
+        || m_temperature < kTempMin || m_temperature > kTempMax
+        || lumierePct() > kLumMax)
+        return 1;
+    return 0;
+}
+
+QString ReleveEnv::diagnostic() const
+{
+    QStringList p;
+    if (m_humidite > kHumMax) p << QStringLiteral("humidité trop élevée (risque de moisissure)");
+    if (m_humidite < kHumMin) p << QStringLiteral("air trop sec (fibres fragilisées)");
+    if (m_temperature > kTempMax) p << QStringLiteral("température trop élevée");
+    if (m_temperature < kTempMin) p << QStringLiteral("température trop basse");
+    if (lumierePct() > kLumMax) p << QStringLiteral("lumière trop forte (les couleurs passent)");
+    if (p.isEmpty()) return QStringLiteral("Conditions idéales pour la soie et la dentelle");
+    QString s = p.join(QStringLiteral(" · "));
+    s[0] = s[0].toUpper();
+    return s;
+}
+
+bool ReleveEnv::ajouter() const
+{
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("oracle"), false));
+    q.prepare(QStringLiteral("INSERT INTO releves_env (temperature, humidite, lumiere) VALUES (?, ?, ?)"));
+    q.addBindValue(m_temperature);
+    q.addBindValue(m_humidite);
+    q.addBindValue(m_lumiere);
+    if (!q.exec()) {
+        qDebug() << "Erreur insertion relevé :" << q.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+QVector<ReleveEnv> ReleveEnv::afficher(int n, QStringList *heures)
+{
+    QVector<ReleveEnv> list;
+    if (heures) heures->clear();
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("oracle"), false));
+    q.prepare(QStringLiteral("SELECT temperature, humidite, lumiere, TO_CHAR(date_releve, 'HH24:MI') FROM "
+                             "(SELECT * FROM releves_env ORDER BY id DESC) WHERE ROWNUM <= ?"));
+    q.addBindValue(n);
+    if (!q.exec()) {
+        qDebug() << "Erreur lecture relevés :" << q.lastError().text();
+        return list;
+    }
+    while (q.next()) {   // du plus récent au plus ancien -> on insère en tête
+        list.prepend(ReleveEnv(q.value(0).toDouble(), q.value(1).toDouble(), q.value(2).toInt()));
+        if (heures) heures->prepend(q.value(3).toString());
+    }
+    return list;
+}
+
+bool ReleveEnv::depuisLigne(const QString &payload, ReleveEnv &out)
+{
+    const QStringList p = payload.split(',');
+    if (p.size() != 3) return false;
+    bool ok1 = false, ok2 = false, ok3 = false;
+    const double t = p[0].toDouble(&ok1);
+    const double h = p[1].toDouble(&ok2);
+    const int l = p[2].toInt(&ok3);
+    if (!ok1 || !ok2 || !ok3 || h < 0 || h > 100 || t < -40 || t > 80) return false;
+    out = ReleveEnv(t, h, l);
+    return true;
 }
 
 static QColor tint(const QColor &c)
@@ -432,6 +657,43 @@ static const char *kPdfHead =
 
 static const char *kPdfHeaderRow = "<tr bgcolor=\"#e5d5a1\">";
 
+// Demande le nom d'un nouveau client, le crée dans la base et renvoie son id (-1 si annulé ou erreur)
+static int nouveauClient(QWidget *parent, const QVector<AtelierClient> &existants, QString *nomOut)
+{
+    bool ok = false;
+    const QString nom = QInputDialog::getText(parent, QStringLiteral("Nouveau client"),
+                                              QStringLiteral("Nom complet du client :"),
+                                              QLineEdit::Normal, QString(), &ok).trimmed();
+    if (!ok) return -1;
+    if (nom.length() < 2 || !nom.contains(QRegularExpression(QStringLiteral("\\p{L}")))) {
+        QMessageBox::warning(parent, QStringLiteral("AUREA"),
+                             QStringLiteral("Le nom doit contenir au moins 2 caractères, dont des lettres."));
+        return -1;
+    }
+    for (const AtelierClient &cl : existants)     // déjà présent : on le réutilise
+        if (cl.nom().compare(nom, Qt::CaseInsensitive) == 0) {
+            if (nomOut) *nomOut = cl.nom();
+            return cl.id();
+        }
+    bool okMail = false;
+    const QString mail = QInputDialog::getText(parent, QStringLiteral("Nouveau client"),
+                                               QStringLiteral("Adresse e-mail (facultatif) :"),
+                                               QLineEdit::Normal, QString(), &okMail).trimmed();
+    if (!okMail) return -1;
+    if (!mail.isEmpty() && (!mail.contains('@') || !mail.contains('.'))) {
+        QMessageBox::warning(parent, QStringLiteral("AUREA"), QStringLiteral("Adresse e-mail invalide."));
+        return -1;
+    }
+    const int id = AtelierClient::creer(nom, mail);
+    if (id < 0) {
+        QMessageBox::warning(parent, QStringLiteral("AUREA"),
+                             QStringLiteral("Impossible d'ajouter le client :\n") + AtelierClient::derniereErreur());
+        return -1;
+    }
+    if (nomOut) *nomOut = nom;
+    return id;
+}
+
 // ============================================================ Dialogue commande
 static bool commandeDialog(QWidget *parent, const QString &title, AtelierOrder &c, const QVector<AtelierClient> &clients)
 {
@@ -483,7 +745,12 @@ static bool commandeDialog(QWidget *parent, const QString &title, AtelierOrder &
     auto *form = new QFormLayout;
     form->setVerticalSpacing(12);
     form->setHorizontalSpacing(16);
-    form->addRow(QStringLiteral("Client"), client);
+    auto *newClient = new QPushButton(QStringLiteral("+ Nouveau client"));
+    newClient->setCursor(Qt::PointingHandCursor);
+    auto *clientRow = new QHBoxLayout;
+    clientRow->addWidget(client, 1);
+    clientRow->addWidget(newClient);
+    form->addRow(QStringLiteral("Client"), clientRow);
     form->addRow(QStringLiteral("Modèle"), modele);
     form->addRow(QStringLiteral("Montant"), montant);
     form->addRow(QStringLiteral("Acompte"), acompte);
@@ -503,6 +770,18 @@ static bool commandeDialog(QWidget *parent, const QString &title, AtelierOrder &
     lay->addWidget(error);
     lay->addWidget(box);
 
+    QObject::connect(newClient, &QPushButton::clicked, &dlg, [&]() {
+        QString nom;
+        const int id = nouveauClient(&dlg, clients, &nom);
+        if (id < 0) return;
+        int i = client->findData(id);
+        if (i < 0) {
+            client->addItem(QStringLiteral("C%1 · %2").arg(id, 3, 10, QChar('0')).arg(nom), id);
+            i = client->count() - 1;
+        }
+        client->setCurrentIndex(i);
+        error->clear();
+    });
     QObject::connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     QObject::connect(box, &QDialogButtonBox::accepted, &dlg, [&]() {
         const QString m = modele->text().trimmed();
@@ -746,6 +1025,15 @@ OrderWindow::OrderWindow(QWidget *parent) : QMainWindow(parent)
     m_clock = new QTimer(this);
     connect(m_clock, &QTimer::timeout, this, &OrderWindow::updateClock);
     m_clock->start(20 * 1000);
+
+    // Alertes J-3 (notification Windows)
+    m_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/assets/logo_aurea.png")), this);
+    m_tray->show();
+    m_alertTimer = new QTimer(this);
+    connect(m_alertTimer, &QTimer::timeout, this, &OrderWindow::verifierAlertes);
+    m_alertTimer->start(60 * 60 * 1000);                             // toutes les heures
+    QTimer::singleShot(1500, this, &OrderWindow::verifierAlertes);   // et au lancement
+
     updateClock();
     setPage(0);
 }
@@ -875,7 +1163,7 @@ QSqlDatabase OrderWindow::ordersDb() const
     return QSqlDatabase::database(QStringLiteral("oracle"), false);
 }
 
-// Le CRUD est maintenant dans la classe AtelierOrder : la fenêtre ne fait qu'appeler ses méthodes.
+// Le CRUD est dans la classe AtelierOrder : la fenêtre ne fait qu'appeler ses méthodes.
 bool OrderWindow::insertCommande(const AtelierOrder &c)
 {
     if (!c.ajouter()) {
@@ -927,8 +1215,10 @@ QVector<AtelierMaterial> OrderWindow::loadMatieres() const
     return list;
 }
 
+// Métier 2 : VIP saisi dans le module Clients OU devenu VIP automatiquement (historique)
 bool OrderWindow::isVip(int clientId) const
 {
+    if (m_vipAuto.contains(clientId)) return true;
     for (const AtelierClient &c : m_clients)
         if (c.id() == clientId) return c.vip();
     return false;
@@ -940,6 +1230,121 @@ QString OrderWindow::clientLabel(int clientId) const
         if (c.id() == clientId)
             return QStringLiteral("C%1 · %2").arg(c.id(), 3, 10, QChar('0')).arg(c.nom());
     return QStringLiteral("C%1").arg(clientId, 3, 10, QChar('0'));
+}
+
+// Métier 2 : décrémente le stock des matières du devis et signale les seuils atteints
+void OrderWindow::deduireStock()
+{
+    QStringList bas;
+    for (const QuoteLine &l : m_dvLines) {
+        QSqlQuery u(m_db);
+        u.prepare(QStringLiteral("UPDATE matieres SET quantite = quantite - ? WHERE id = ?"));
+        u.addBindValue(l.qte());
+        u.addBindValue(l.matiereId());
+        u.exec();
+
+        QSqlQuery s(m_db);
+        s.prepare(QStringLiteral("SELECT nom, quantite, seuil_min FROM matieres WHERE id = ?"));
+        s.addBindValue(l.matiereId());
+        if (s.exec() && s.next() && s.value(1).toDouble() <= s.value(2).toDouble())
+            bas << QStringLiteral("%1 : reste %2 (seuil %3)")
+                       .arg(s.value(0).toString())
+                       .arg(s.value(1).toDouble())
+                       .arg(s.value(2).toDouble());
+    }
+    if (!bas.isEmpty())
+        QMessageBox::warning(this, QStringLiteral("Stock bas"),
+                             QStringLiteral("À réapprovisionner :\n") + bas.join('\n'));
+}
+
+// Métier 1 : alerte (notification Windows) pour les livraisons à J-3 ou moins
+void OrderWindow::verifierAlertes()
+{
+    QStringList lignes;
+    for (const AtelierOrder &c : loadCommandes()) {
+        if (c.statut() == QLatin1String("Livrée") || c.statut() == QLatin1String("Terminée")) continue;
+        const int j = c.joursRestants();
+        if (j >= 0 && j <= 3 && !m_alertes.contains(c.id())) {
+            m_alertes.insert(c.id());
+            lignes << QStringLiteral("%1 · %2 (J-%3)")
+                          .arg(cmdCode(c.id()), clientLabel(c.clientId()).section(QStringLiteral(" · "), 1))
+                          .arg(j);
+        }
+    }
+    if (!lignes.isEmpty() && m_tray)
+        m_tray->showMessage(QStringLiteral("AUREA — Livraisons proches"), lignes.join('\n'),
+                            QSystemTrayIcon::Warning, 8000);
+}
+
+// Valeur (DT) des tissus et dentelles en stock : ce que l'armoire protège
+double OrderWindow::valeurTissus() const
+{
+    double valeur = 0;
+    for (const AtelierMaterial &m : loadMatieres())
+        if (m.type() == QLatin1String("Tissu") || m.type() == QLatin1String("Dentelle"))
+            valeur += m.quantite() * m.prix();
+    return valeur;
+}
+
+// Arduino -> Qt -> Oracle : un relevé arrive toutes les 5 s
+void OrderWindow::traiterReleve(const QString &payload)
+{
+    ReleveEnv r;
+    if (!ReleveEnv::depuisLigne(payload, r)) {
+        qDebug() << "Relevé invalide :" << payload;
+        return;
+    }
+    m_releve = r;
+    m_releveValide = true;
+
+    // Enregistrement dans Oracle une fois par minute (historique)
+    bool enregistre = false;
+    const QDateTime now = QDateTime::currentDateTime();
+    if (!m_envLastSave.isValid() || m_envLastSave.secsTo(now) >= 60) {
+        if (r.ajouter()) {
+            m_envLastSave = now;
+            enregistre = true;
+        }
+    }
+
+    // Alerte quand les conditions passent en « danger » (une seule fois par épisode)
+    const int n = r.niveau();
+    if (n == 2 && m_envNiveauPrec != 2 && m_tray)
+        m_tray->showMessage(QStringLiteral("AUREA — Armoire à tissus en danger"),
+                            r.diagnostic() + QStringLiteral("\nValeur exposée : ") + fmtMoneyAuto(valeurTissus()),
+                            QSystemTrayIcon::Critical, 10000);
+    m_envNiveauPrec = n;
+
+    refreshEnv(enregistre);
+}
+
+void OrderWindow::refreshEnv(bool rechargerCourbe)
+{
+    if (!m_envEtat) return;
+
+    if (!m_releveValide) {
+        m_envEtat->setText(QStringLiteral("En attente des mesures de l'Arduino…"));
+        m_envEtat->setStyleSheet(QStringLiteral("color:%1;").arg(kMuted.name()));
+        m_envValeur->clear();
+    } else {
+        const int n = m_releve.niveau();
+        const QColor col = n == 0 ? kVert : (n == 1 ? kOrange : kRouge);
+        m_envTemp->setText(QString::number(m_releve.temperature(), 'f', 1) + QStringLiteral(" °C"));
+        m_envHum->setText(QString::number(m_releve.humidite(), 'f', 0) + QStringLiteral(" %"));
+        m_envLum->setText(QString::number(m_releve.lumierePct(), 'f', 0) + QStringLiteral(" %"));
+        m_envEtat->setText(m_releve.diagnostic());
+        m_envEtat->setStyleSheet(QStringLiteral("color:%1; font-weight:600;").arg(col.name()));
+        m_envValeur->setText((n > 0 ? QStringLiteral("Valeur des tissus exposés : %1")
+                                    : QStringLiteral("Valeur des tissus protégés : %1")).arg(fmtMoneyAuto(valeurTissus())));
+    }
+
+    if (rechargerCourbe) {
+        QStringList heures;
+        const QVector<ReleveEnv> hist = ReleveEnv::afficher(12, &heures);
+        QVector<double> vals;
+        for (const ReleveEnv &r : hist) vals << r.humidite();
+        m_envChart->setData(heures, vals, QStringLiteral(" %"));
+    }
 }
 
 // ------------------------------------------------------------ Interface
@@ -1139,6 +1544,42 @@ QWidget *OrderWindow::buildDashboardPage()
     cols->addLayout(left, 1);
     cols->addLayout(right, 1);
     v->addLayout(cols, 1);
+
+    // Armoire connectée : relevés de l'Arduino (DHT22 + lumière), historique dans Oracle
+    QLayout *envBody = nullptr;
+    v->addWidget(makeCard(QStringLiteral("Conservation des tissus · armoire connectée"), &envBody,
+                          makePill(QStringLiteral("Humidité · 12 derniers relevés"))));
+    auto *envRow = new QHBoxLayout;
+    envRow->setSpacing(24);
+    auto *info = new QVBoxLayout;
+    info->setSpacing(10);
+    auto *kpis = new QHBoxLayout;
+    kpis->setSpacing(28);
+    auto addKpi = [&](const QString &titre, QLabel **val) {
+        auto *col = new QVBoxLayout;
+        col->setSpacing(2);
+        col->addWidget(fieldLabel(titre));
+        *val = new QLabel(QStringLiteral("—"));
+        (*val)->setProperty("kpi", true);
+        col->addWidget(*val);
+        kpis->addLayout(col);
+    };
+    addKpi(QStringLiteral("Température"), &m_envTemp);
+    addKpi(QStringLiteral("Humidité"), &m_envHum);
+    addKpi(QStringLiteral("Lumière"), &m_envLum);
+    kpis->addStretch(1);
+    info->addLayout(kpis);
+    m_envEtat = new QLabel;
+    m_envEtat->setWordWrap(true);
+    m_envValeur = fieldLabel(QString());
+    info->addWidget(m_envEtat);
+    info->addWidget(m_envValeur);
+    info->addStretch(1);
+    m_envChart = new RevenueChart;
+    m_envChart->setMinimumHeight(190);
+    envRow->addLayout(info, 2);
+    envRow->addWidget(m_envChart, 3);
+    static_cast<QVBoxLayout *>(envBody)->addLayout(envRow);
     return scroll;
 }
 
@@ -1186,6 +1627,8 @@ QWidget *OrderWindow::buildCommandesPage()
     auto *pdf = new QPushButton(QStringLiteral("Exporter en PDF"));
     for (QPushButton *b : {add, edit, del, pdf, m_cmdSortDir}) b->setCursor(Qt::PointingHandCursor);
     connect(add, &QPushButton::clicked, this, &OrderWindow::addCommande);
+    auto *afficheur = new QPushButton(QStringLiteral("Envoyer à l'afficheur"));
+    connect(afficheur, &QPushButton::clicked, this, &OrderWindow::envoyerAfficheur);
     connect(edit, &QPushButton::clicked, this, &OrderWindow::editCommande);
     connect(del, &QPushButton::clicked, this, &OrderWindow::deleteCommande);
     connect(pdf, &QPushButton::clicked, this, &OrderWindow::exportCommandesPdf);
@@ -1195,6 +1638,7 @@ QWidget *OrderWindow::buildCommandesPage()
     bar->addWidget(m_cmdSortDir);
     bar->addStretch(1);
     bar->addWidget(pdf);
+    bar->addWidget(afficheur);
     bar->addWidget(add);
     bar->addWidget(edit);
     bar->addWidget(del);
@@ -1275,6 +1719,18 @@ QWidget *OrderWindow::buildDevisPage()
     grid->addWidget(fieldLabel(QStringLiteral("Client")), 0, 0);
     grid->addWidget(m_dvClient, 0, 1);
     grid->addWidget(m_dvVipLabel, 0, 2);
+    auto *newCli = new QPushButton(QStringLiteral("+ Nouveau client"));
+    newCli->setCursor(Qt::PointingHandCursor);
+    grid->addWidget(newCli, 0, 3);
+    connect(newCli, &QPushButton::clicked, this, [this]() {
+        QString nom;
+        const int id = nouveauClient(this, m_clients, &nom);
+        if (id < 0) return;
+        m_clients = loadClients();
+        reloadCombos();
+        const int i = m_dvClient->findData(id);
+        if (i >= 0) m_dvClient->setCurrentIndex(i);
+    });
     grid->addWidget(fieldLabel(QStringLiteral("Modèle")), 1, 0);
     grid->addWidget(m_dvModele, 1, 1, 1, 2);
     grid->addWidget(fieldLabel(QStringLiteral("Heures de travail")), 2, 0);
@@ -1350,6 +1806,11 @@ QWidget *OrderWindow::buildDevisPage()
     create->setCursor(Qt::PointingHandCursor);
     connect(pdf, &QPushButton::clicked, this, &OrderWindow::exportDevisPdf);
     connect(create, &QPushButton::clicked, this, &OrderWindow::createCommandeFromDevis);
+
+    // Métier 2 : date de livraison estimée selon la charge de l'atelier
+    m_dvLivraison = fieldLabel(QString());
+    body->addWidget(m_dvLivraison);
+
     body->addWidget(pdf);
     body->addWidget(create);
     right->addStretch(1);
@@ -1369,6 +1830,7 @@ QWidget *OrderWindow::buildDevisPage()
 void OrderWindow::refreshAll()
 {
     m_clients = loadClients();
+    m_vipAuto = AtelierClient::clientsVipAuto();   // une seule requête groupée sur Oracle
     reloadCombos();
     refreshCommandes();
     refreshDashboard();
@@ -1398,6 +1860,7 @@ void OrderWindow::reloadCombos()
 void OrderWindow::refreshDashboard()
 {
     const QVector<AtelierOrder> cmds = loadCommandes();
+    const QSet<int> surch = AtelierOrder::surcharges(cmds);   // métier 1
 
     int enCours = 0, livrees = 0, retards = 0;
     double ca = 0, acomptes = 0;
@@ -1409,7 +1872,7 @@ void OrderWindow::refreshDashboard()
         if (c.statut() == QStringLiteral("Livrée")) ++livrees;
         const int si = kStatuts.indexOf(c.statut());
         if (si >= 0) ++parStatut[si];
-        if (suiviFor(c).niveau() == 2) ++retards;
+        if (suiviFor(c, surch.contains(c.id())).niveau() == 2) ++retards;
     }
 
     m_retards = retards;   // envoyé à l'Arduino par arduinoTick()
@@ -1451,7 +1914,7 @@ void OrderWindow::refreshDashboard()
     m_dashRetards->setRowCount(0);
     for (int i = 0; i < open.size() && i < 8; ++i) {
         const AtelierOrder &c = open[i];
-        const Suivi s = suiviFor(c);
+        const Suivi s = suiviFor(c, surch.contains(c.id()));
         const int r = m_dashRetards->rowCount();
         m_dashRetards->insertRow(r);
         setCell(m_dashRetards, r, 0, cmdCode(c.id()));
@@ -1476,16 +1939,19 @@ void OrderWindow::refreshDashboard()
         setCell(m_dashRecent, r, 2, c.modele());
         setCell(m_dashRecent, r, 3, fmtMoney(c.montant(), 0));
     }
+
+    refreshEnv(true);
 }
 
 void OrderWindow::refreshCommandes()
 {
     const QVector<AtelierOrder> cmds = loadCommandes();
+    const QSet<int> surch = AtelierOrder::surcharges(cmds);   // métier 1
 
     m_cmdTable->setSortingEnabled(false);
     m_cmdTable->setRowCount(0);
     for (const AtelierOrder &c : cmds) {
-        const Suivi s = suiviFor(c);
+        const Suivi s = suiviFor(c, surch.contains(c.id()));
         const int r = m_cmdTable->rowCount();
         m_cmdTable->insertRow(r);
         setKeyCell(m_cmdTable, r, 0, cmdCode(c.id()), c.id(), c.id());
@@ -1533,28 +1999,6 @@ void OrderWindow::arduinoTick()
             m_arduinoWait = 0;
             connectArduino();
         }
-        return;
-    }
-
-    // Oracle -> Arduino : envoyer le nombre de retards quand il change
-    if (m_arduinoClock.elapsed() > 2500 && m_lastSent != m_retards) {
-        m_arduino.write_to_arduino(QByteArray::number(m_retards) + '\n');
-        qDebug() << "Envoi à l'Arduino :" << m_retards;
-        m_lastSent = m_retards;
-    }
-
-    // Arduino -> Oracle : le bouton envoie « LIVRE »
-    for (QString line = m_arduino.readLine(); !line.isEmpty(); line = m_arduino.readLine()) {
-        qDebug() << "Reçu de l'Arduino :" << line;
-        if (line == QLatin1String("LIVRE")) {
-            const int id = AtelierOrder::livrerPlusUrgente();
-            if (id > 0) {
-                qDebug() << "Commande livrée (Oracle) :" << cmdCode(id);
-                refreshAll();            // met à jour m_retards, l'envoi suivra
-            } else {
-                qDebug() << "Aucune commande en retard à livrer.";
-            }
-        }
     }
 }
 
@@ -1571,8 +2015,11 @@ void OrderWindow::setPage(int index)
                                           QStringLiteral("Ajoutez, suivez et exportez les commandes de l'atelier."),
                                           QStringLiteral("Prix calculé à partir des matières, des heures et de la remise VIP.")};
     if (index < 0 || index >= titles.size()) return;
-    m_pages->setCurrentIndex(index);
-    m_pageTitle->setText(titles[index]);
+    if (m_pages->currentIndex() != index) {
+        m_pages->setCurrentIndex(index);
+        Fx::transitionPage(m_pages->currentWidget());   // la page glisse et apparait
+         Fx::cascadeEnfants(m_pages->currentWidget());   // les cartes montent une a une
+    }    m_pageTitle->setText(titles[index]);
     m_subtitle->setText(subtitles[index]);
     m_navButtons[index]->setChecked(true);
 }
@@ -1582,11 +2029,13 @@ void OrderWindow::showHelp()
     QMessageBox::information(this, QStringLiteral("AUREA — Guide"),
                              QStringLiteral("Commandes : ajouter, modifier (double-clic), supprimer, rechercher, trier "
                                             "(menu ou clic sur un en-tête) et exporter la liste en PDF.\n\n"
-                                            "Suivi des retards : vert = à temps, orange = à risque, rouge = en retard ou critique "
-                                            "(selon le statut et la date de livraison).\n\n"
+                                            "Suivi des retards : vert = à temps, orange = à risque ou surcharge de l'atelier, "
+                                            "rouge = en retard ou critique (selon le statut, la date de livraison et la charge). "
+                                            "Une notification s'affiche pour les livraisons à J-3.\n\n"
                                             "Devis : choisissez le client, les matières et les heures ; la remise VIP "
-                                            "est appliquée automatiquement aux clients VIP du module Clients. Export PDF possible, "
-                                            "puis « Créer la commande » pour l'enregistrer.\n\n"
+                                            "est appliquée automatiquement aux clients VIP (module Clients ou historique de commandes). "
+                                            "La date de livraison est proposée selon la charge de l'atelier. "
+                                            "« Créer la commande » l'enregistre et déduit les matières du stock.\n\n"
                                             "Ctrl+1 à Ctrl+3 : changer de page.\n\nBase active : ")
                                  + m_dbPath);
 }
@@ -1634,9 +2083,37 @@ void OrderWindow::editCommande()
         QMessageBox::warning(this, QStringLiteral("AUREA"), AtelierOrder::derniereErreur());
         return;
     }
+
+    // Oracle (stock matieres) -> Arduino : message pour cette commande
+    if (c.statut() == QStringLiteral("En cours") && m_arduino.isConnected()) {
+        const StockMessage msg = StockMessage::pourCommande(id);
+        m_arduino.write_to_arduino(msg.enLigne());
+        qDebug() << "Envoi a l'Arduino :" << msg.enLigne().trimmed();
+    }
+
     refreshAll();
 }
+void OrderWindow::envoyerAfficheur()
+{
+    const int id = selectedId(m_cmdTable);
+    if (id < 0) {
+        QMessageBox::information(this, QStringLiteral("Afficheur"),
+                                 QStringLiteral("Sélectionnez d'abord une commande."));
+        return;
+    }
+    if (!m_arduino.isConnected()) {
+        QMessageBox::information(this, QStringLiteral("Afficheur"),
+                                 QStringLiteral("L'afficheur Arduino n'est pas connecté."));
+        return;
+    }
 
+    // Oracle (stock matieres) -> Arduino : etat de la commande selectionnee
+    const StockMessage msg = StockMessage::pourCommande(id);
+    m_arduino.write_to_arduino(msg.enLigne());
+    qDebug() << "Envoi a l'Arduino :" << msg.enLigne().trimmed();
+
+    Fx::lueur(qobject_cast<QWidget *>(sender()));   // halo dore sur le bouton clique
+}
 void OrderWindow::deleteCommande()
 {
     const int id = selectedId(m_cmdTable);
@@ -1693,11 +2170,15 @@ void OrderWindow::exportCommandesPdf()
 }
 
 // ------------------------------------------------------------ Devis automatique
+// Métier 2 : statut VIP (saisi ou automatique) + cumul des commandes du client
 void OrderWindow::onDevisClientChanged()
 {
-    const bool vip = isVip(m_dvClient->currentData().toInt());
+    const int id = m_dvClient->currentData().toInt();
+    const bool vip = isVip(id);
     m_dvLastVip = vip ? 1 : 0;
-    m_dvVipLabel->setText(vip ? QStringLiteral("★ Client VIP") : QStringLiteral("Client standard"));
+    const QString cumul = fmtMoneyAuto(AtelierClient::cumul(id));
+    m_dvVipLabel->setText(vip ? QStringLiteral("★ Client VIP · %1 cumulés").arg(cumul)
+                              : QStringLiteral("Client standard · %1 cumulés").arg(cumul));
     m_dvRemise->setValue(vip ? kRemiseVip : 0.0);
     updateDevis();
 }
@@ -1751,6 +2232,10 @@ void OrderWindow::updateDevis()
     m_dvSub->setText(fmtMoney(sub));
     m_dvRem->setText(QStringLiteral("- ") + fmtMoney(rem));
     m_dvTotal->setText(fmtMoney(sub - rem));
+
+    if (m_dvLivraison)
+        m_dvLivraison->setText(QStringLiteral("Livraison estimée : ")
+                               + AtelierOrder::dateLivraisonSuggeree(m_dvHeures->value()).toString(QStringLiteral("dd/MM/yyyy")));
 }
 
 void OrderWindow::exportDevisPdf()
@@ -1778,7 +2263,9 @@ void OrderWindow::exportDevisPdf()
     html += QStringLiteral("<table width=\"100%\"><tr><td><h1 style=\"color:#8a6d2b; margin:0;\">DEVIS</h1></td>"
                            "<td align=\"right\">N° <b>%1</b><br>Date : %2<br>Validité : 30 jours</td></tr></table><hr>")
                 .arg(num, now.toString(QStringLiteral("dd/MM/yyyy")));
-    html += QStringLiteral("<p><b>Client :</b> %1<br><b>Modèle :</b> %2</p>").arg(client, modele);
+    html += QStringLiteral("<p><b>Client :</b> %1<br><b>Modèle :</b> %2<br><b>Livraison estimée :</b> %3</p>")
+                .arg(client, modele,
+                     AtelierOrder::dateLivraisonSuggeree(m_dvHeures->value()).toString(QStringLiteral("dd/MM/yyyy")));
 
     html += QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"6\">");
     html += QString::fromUtf8(kPdfHeaderRow);
@@ -1825,11 +2312,13 @@ void OrderWindow::createCommandeFromDevis()
     c.setClientId(m_dvClient->currentData().toInt());
     c.setModele(m_dvModele->text().trimmed());
     c.setMontant(std::round(total * 100) / 100.0);
-    c.setAcompte(std::round(total * 30) / 100.0);
-    c.setLivraison(QDate::currentDate().addDays(21));
+    c.setAcompte(std::round(total * 30) / 100.0);                                  // acompte = 30 %
+    c.setLivraison(AtelierOrder::dateLivraisonSuggeree(m_dvHeures->value()));      // date selon la charge
     if (!commandeDialog(this, QStringLiteral("Nouvelle commande depuis le devis"), c, m_clients)) return;
 
     if (!insertCommande(c)) return;
+    deduireStock();      // décrémente le stock + alerte de seuil
+    m_dvLines.clear();
     refreshAll();
     setPage(1);
 }

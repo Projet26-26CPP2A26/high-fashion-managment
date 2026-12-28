@@ -14,6 +14,8 @@ Arduino::~Arduino()
 
 bool Arduino::isArduinoPort(const QSerialPortInfo &info)
 {
+    if (info.portName() == QLatin1String("COM20")) return true;   // <-- AJOUTE CETTE LIGNE (port virtuel Wokwi)
+
     if (info.hasVendorIdentifier()) {
         const quint16 vid = info.vendorIdentifier();
         if (vid == 0x2341 || vid == 0x2A03 || vid == 0x1A86 || vid == 0x0403) return true;
@@ -22,7 +24,6 @@ bool Arduino::isArduinoPort(const QSerialPortInfo &info)
     return d.contains(QLatin1String("Arduino"), Qt::CaseInsensitive)
            || d.contains(QLatin1String("CH340"), Qt::CaseInsensitive);
 }
-
 int Arduino::connect_arduino()
 {
     arduino_is_available = false;

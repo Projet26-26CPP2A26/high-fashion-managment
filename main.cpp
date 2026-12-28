@@ -1,6 +1,7 @@
 #include "appsetup.h"
 #include "clientdatabase.h"
 #include "orderwindow.h"
+#include "fx.h"
 #include <QApplication>
 #include <QDir>
 #include <QMessageBox>
@@ -18,6 +19,8 @@ int main(int argc, char *argv[])
         qputenv("QT_QPA_FONTDIR", QDir(qEnvironmentVariable("WINDIR", "C:/Windows")).filePath("Fonts").toUtf8());
 #endif
     QApplication app(argc, argv);
+    Fx::activerSurvolBoutons();
+    Fx::activerFonduDialogues();
     qDebug() << "Drivers disponibles :" << QSqlDatabase::drivers();
     const QString dataDir = setupAurea(app, QStringLiteral("AUREA — Gestion des commandes"));
 
