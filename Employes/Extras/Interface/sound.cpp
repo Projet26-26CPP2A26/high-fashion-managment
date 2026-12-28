@@ -15,7 +15,8 @@ public:
     Player()
     {
         for (const QString &name : {QStringLiteral("connexion"), QStringLiteral("deconnexion"), QStringLiteral("arrivee"),
-                 QStringLiteral("depart"), QStringLiteral("deja"), QStringLiteral("refus"), QStringLiteral("erreur")}) {
+                 QStringLiteral("depart"), QStringLiteral("deja"), QStringLiteral("refus"), QStringLiteral("erreur"),
+                 QStringLiteral("alerte"), QStringLiteral("valide")}) {
             QFile file(":/assets/sounds/" + name + ".wav");
             if (!file.open(QIODevice::ReadOnly)) {
                 continue;
