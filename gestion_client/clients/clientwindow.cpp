@@ -5,9 +5,13 @@
 
 #include <QDate>
 #include <QDebug>
+#include <QDateEdit>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QLabel>
 #include <QFile>
-#include <QDesktopServices>
 #include <QFileDialog>
 #include <QGraphicsOpacityEffect>
 #include <QPropertyAnimation>
@@ -24,8 +28,6 @@
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QTextDocument>
-#include <QUrl>
-#include <QUrlQuery>
 #include <QVBoxLayout>
 
 #include <QtCharts/QBarCategoryAxis>
@@ -33,6 +35,7 @@
 #include <QtCharts/QBarSet>
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
+#include <QtCharts/QLineSeries>
 #include <QtCharts/QPieSeries>
 #include <QtCharts/QPieSlice>
 #include <QtCharts/QValueAxis>
@@ -90,7 +93,6 @@ ClientWindow::ClientWindow(QWidget *parent)
     setupCombos();
 
     ui->lblDate->setText(QLocale(QLocale::French).toString(QDate::currentDate(), "dddd d MMMM yyyy"));
-    ui->dtEssayage->setDateTime(QDateTime::currentDateTime().addDays(2));
     ui->deNaissance->setDate(QDate(2000, 1, 1));
 
     // Sidebar navigation
@@ -143,7 +145,7 @@ void ClientWindow::setupLogo()
     ui->lineSearch->addAction(QIcon(Icons::pixmap(Icons::Search, QColor("#8f8c86"), 16)), QLineEdit::LeadingPosition);
     ui->iconTotal->setPixmap(Icons::pixmap(Icons::People, gold, 18));
     ui->iconVip->setPixmap(Icons::pixmap(Icons::Star, gold, 18));
-    ui->iconInactifs->setPixmap(Icons::pixmap(Icons::Clock, gold, 18));
+    ui->iconRetouches->setPixmap(Icons::pixmap(Icons::Ruler, gold, 18));
     ui->iconScore->setPixmap(Icons::pixmap(Icons::Chart, gold, 18));
 }
 
@@ -237,7 +239,7 @@ void ClientWindow::refreshClients()
     const Client::Stats s = Client::statistiques();
     ui->kpiTotal->setText(QString::number(s.total));
     ui->kpiVip->setText(QString::number(s.vip));
-    ui->kpiInactifs->setText(QString::number(s.inactifs));
+    ui->kpiRetouches->setText(QString::number(s.retouches));
     ui->kpiScore->setText(QString::number(s.scoreMoyen, 'f', 0));
 
     reloadClientCombos();
@@ -396,20 +398,6 @@ void ClientWindow::on_btnExportPdf_clicked()
     QMessageBox::information(this, "AUREA", "PDF exporté avec succès.");
 }
 
-// ============================================================ Mail helper
-void ClientWindow::openMail(const QString &to, const QString &subject, const QString &body)
-{
-    QUrl url;
-    url.setScheme("mailto");
-    url.setPath(to);
-    QUrlQuery q;
-    q.addQueryItem("subject", subject);
-    q.addQueryItem("body", body);
-    url.setQuery(q);
-    if (!QDesktopServices::openUrl(url))
-        QMessageBox::warning(this, "Mail", "Aucune application de messagerie trouvée.\n\nDestinataire : " + to);
-}
-
 // ============================================================ Fiche de mensurations
 void ClientWindow::refreshMesures()
 {
@@ -424,7 +412,7 @@ void ClientWindow::refreshMesures()
         QStringList v = { fr(m.date) };
         for (double val : { m.poitrine, m.taille, m.hanches, m.epaules, m.manche, m.hauteur })
             v << QString::number(val, 'f', 1) + " cm";
-        fillRow(t, r, id, v);
+        fillRow(t, r, m.id, v);   // l'identifiant de la prise de mesures sert à la modifier / supprimer
         if (first) {   // pré-remplit les champs avec la dernière prise de mesures
             ui->sbPoitrine->setValue(m.poitrine);
             ui->sbTaille->setValue(m.taille);
@@ -473,18 +461,95 @@ void ClientWindow::on_btnTaille_clicked()
                              ui->comboClientMes->currentText() + " : taille " + t + "\n\n" + detail);
 }
 
-void ClientWindow::on_btnRappel_clicked()
+// ---- historique des mesures : modifier / supprimer une prise de mesures
+void ClientWindow::on_btnModifierMesure_clicked()
 {
-    const int id = ui->comboClientMes->currentData().toInt();
-    Client c;
-    if (!Client::charger(id, c)) return;
+    const int mesureId = currentId(ui->tableMesures);
+    if (mesureId <= 0) {
+        QMessageBox::information(this, "AUREA", "Sélectionnez d'abord une prise de mesures dans l'historique.");
+        return;
+    }
+    const int clientId = ui->comboClientMes->currentData().toInt();
 
-    const QString when = QLocale(QLocale::French).toString(ui->dtEssayage->dateTime(), "dddd d MMMM yyyy 'à' HH:mm");
-    openMail(c.getMail(),
-             "AUREA — Rappel de votre essayage",
-             "Bonjour " + c.getNom() + ",\n\n"
-             "Nous vous rappelons votre rendez-vous d'essayage à l'atelier AUREA :\n\n  " + when +
-             "\n\nN'hésitez pas à nous contacter pour toute modification.\n\nÀ très bientôt,\nL'équipe AUREA");
+    Client::Mesure cur;
+    bool trouvee = false;
+    for (const Client::Mesure &m : Client::mesures(clientId))
+        if (m.id == mesureId) { cur = m; trouvee = true; break; }
+    if (!trouvee) return;
+
+    QDialog dlg(this);
+    dlg.setWindowTitle("Modifier la prise de mesures");
+    dlg.setStyleSheet("QDialog { background: #1c1c1e; } QLabel { color: #d9d5cb; }");
+    auto *form = new QFormLayout(&dlg);
+
+    auto *de = new QDateEdit(QDate::fromString(cur.date.left(10), Qt::ISODate));
+    de->setCalendarPopup(true);
+    de->setDisplayFormat("dd/MM/yyyy");
+    de->setMaximumDate(QDate::currentDate());
+
+    // mêmes limites / unités que les champs de la page
+    auto creer = [](const QDoubleSpinBox *modele, double valeur) {
+        auto *sb = new QDoubleSpinBox;
+        sb->setRange(modele->minimum(), modele->maximum());
+        sb->setDecimals(modele->decimals());
+        sb->setSingleStep(modele->singleStep());
+        sb->setSuffix(modele->suffix());
+        sb->setValue(valeur);
+        return sb;
+    };
+    auto *sbP = creer(ui->sbPoitrine, cur.poitrine);
+    auto *sbT = creer(ui->sbTaille, cur.taille);
+    auto *sbH = creer(ui->sbHanches, cur.hanches);
+    auto *sbE = creer(ui->sbEpaules, cur.epaules);
+    auto *sbM = creer(ui->sbManche, cur.manche);
+    auto *sbA = creer(ui->sbHauteur, cur.hauteur);
+
+    form->addRow("Date", de);
+    form->addRow("Poitrine", sbP);
+    form->addRow("Taille", sbT);
+    form->addRow("Hanches", sbH);
+    form->addRow("Épaules", sbE);
+    form->addRow("Longueur manche", sbM);
+    form->addRow("Hauteur", sbA);
+    auto *boutons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    form->addRow(boutons);
+    connect(boutons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(boutons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    if (dlg.exec() != QDialog::Accepted)
+        return;
+
+    cur.date = de->date().toString(Qt::ISODate);
+    cur.poitrine = sbP->value();
+    cur.taille = sbT->value();
+    cur.hanches = sbH->value();
+    cur.epaules = sbE->value();
+    cur.manche = sbM->value();
+    cur.hauteur = sbA->value();
+    if (!Client::modifierMesure(cur)) {
+        QMessageBox::critical(this, "Erreur", Client::derniereErreur());
+        return;
+    }
+    refreshMesures();
+    QMessageBox::information(this, "AUREA", "Prise de mesures modifiée.");
+}
+
+void ClientWindow::on_btnSupprimerMesure_clicked()
+{
+    const int mesureId = currentId(ui->tableMesures);
+    if (mesureId <= 0) {
+        QMessageBox::information(this, "AUREA", "Sélectionnez d'abord une prise de mesures dans l'historique.");
+        return;
+    }
+    const QString date = ui->tableMesures->item(ui->tableMesures->currentRow(), 0)->text();
+    if (QMessageBox::question(this, "Supprimer", "Supprimer la prise de mesures du " + date + " ?")
+        != QMessageBox::Yes)
+        return;
+
+    if (!Client::supprimerMesure(mesureId)) {
+        QMessageBox::critical(this, "Erreur", Client::derniereErreur());
+        return;
+    }
+    refreshMesures();
 }
 
 // ============================================================ Fidélité
@@ -524,43 +589,6 @@ void ClientWindow::refreshFidelite()
                   QString::number(l.score), level, l.categorie });
         if (l.categorie == "VIP") t->item(r, 5)->setForeground(GOLD);
     }
-}
-
-// métier avancé : liste des clients inactifs + mail de relance
-void ClientWindow::on_btnRelance_clicked()
-{
-    const QList<Client::ClientInactif> inactifs = Client::clientsInactifs(6);
-    if (inactifs.isEmpty()) {
-        QMessageBox::information(this, "AUREA", "Aucun client inactif depuis 6 mois.");
-        return;
-    }
-
-    QDialog dlg(this);
-    dlg.setWindowTitle("Clients inactifs (6 mois)");
-    dlg.resize(620, 420);
-    auto *lay = new QVBoxLayout(&dlg);
-    auto *t = new QTableWidget;
-    setupTable(t, { "Client", "Mail", "Dernière commande" });
-    for (const auto &c : inactifs) {
-        const int r = t->rowCount();
-        t->insertRow(r);
-        fillRow(t, r, c.id, { c.nom, c.mail, c.derniereCommande.isEmpty() ? "Jamais" : fr(c.derniereCommande) });
-    }
-    auto *btn = new QPushButton("Envoyer un mail de relance au client sélectionné");
-    lay->addWidget(t);
-    lay->addWidget(btn);
-
-    connect(btn, &QPushButton::clicked, &dlg, [&] {
-        const int r = t->currentRow();
-        if (r < 0) {
-            QMessageBox::information(&dlg, "AUREA", "Sélectionnez un client dans la liste.");
-            return;
-        }
-        openMail(t->item(r, 1)->text(), "AUREA — Vous nous manquez",
-                 "Bonjour " + t->item(r, 0)->text() + ",\n\nCela fait un moment que nous ne vous avons pas vu "
-                 "à l'atelier AUREA. Une remise vous attend pour votre prochaine commande.\n\nL'équipe AUREA");
-    });
-    dlg.exec();
 }
 
 // ============================================================ Statistiques (graphiques)
@@ -625,4 +653,104 @@ void ClientWindow::buildCharts()
         view->setStyleSheet("background: transparent; border: none;");
         ui->chartsLayout->addWidget(view);
     }
+}
+
+// ============================================================ métier avancé : évolution morphologique
+// Compare les deux dernières prises de mesures du client choisi (page Mensurations) et dit :
+//   1) si une retouche est nécessaire, 2) quelles retouches faire (une par mesure qui a trop changé).
+void ClientWindow::on_btnEvolution_clicked()
+{
+    if (ui->comboClientMes->count() == 0) return;
+    const int id = ui->comboClientMes->currentData().toInt();
+    const QString nom = ui->comboClientMes->currentText();
+
+    Client::Evolution e;
+    if (!Client::evolutionClient(id, e)) {
+        QMessageBox::information(this, "AUREA",
+                                 "Il faut au moins deux prises de mesures pour suivre l'évolution de " + nom + ".");
+        return;
+    }
+    const QList<Client::Mesure> histo = Client::mesures(id);   // du plus récent au plus ancien
+
+    QDialog dlg(this);
+    dlg.setWindowTitle("Évolution morphologique — " + nom);
+    dlg.resize(960, 680);
+    dlg.setStyleSheet("QDialog { background: #1c1c1e; } QLabel { color: #d9d5cb; font-size: 14px; }");
+    auto *lay = new QVBoxLayout(&dlg);
+
+    // verdict : retouche nécessaire ou non
+    QString verdict;
+    if (e.retoucheNecessaire)
+        verdict = "<span style='color:#e07a5f; font-size:18px;'><b>Retouche nécessaire</b></span> (" + e.niveau + ")<br>" + e.conseil;
+    else
+        verdict = "<span style='color:#8fbf8f; font-size:18px;'><b>Aucune retouche nécessaire</b></span><br>" + e.conseil;
+    auto *lblVerdict = new QLabel(verdict);
+    lblVerdict->setWordWrap(true);
+    lay->addWidget(lblVerdict);
+
+    // tableau : avant / après / écart / retouche à faire
+    auto *t = new QTableWidget;
+    setupTable(t, { "Mesure", "Avant (" + fr(e.avant.date) + ")", "Après (" + fr(e.apres.date) + ")",
+                    "Écart", "Retouche à faire" });
+    const QStringList noms = { "Poitrine", "Taille", "Hanches", "Épaules", "Manche", "Hauteur" };
+    const double a[] = { e.avant.poitrine, e.avant.taille, e.avant.hanches, e.avant.epaules, e.avant.manche, e.avant.hauteur };
+    const double b[] = { e.apres.poitrine, e.apres.taille, e.apres.hanches, e.apres.epaules, e.apres.manche, e.apres.hauteur };
+    for (int i = 0; i < 6; ++i) {
+        const double d = b[i] - a[i];
+        const int r = t->rowCount();
+        t->insertRow(r);
+        fillRow(t, r, id, { noms[i],
+                            QString::number(a[i], 'f', 1) + " cm",
+                            QString::number(b[i], 'f', 1) + " cm",
+                            QString(d > 0 ? "+" : "") + QString::number(d, 'f', 1) + " cm",
+                            e.retouches[i].isEmpty() ? QString("—") : e.retouches[i] });
+        if (qAbs(d) >= Client::SEUIL_RETOUCHE) {
+            t->item(r, 3)->setForeground(QColor(224, 122, 95));
+            t->item(r, 4)->setForeground(QColor(224, 122, 95));
+        }
+    }
+    t->setMaximumHeight(310);
+    lay->addWidget(t);
+
+    // courbe : historique de la poitrine, de la taille et des hanches
+    auto *sP = new QLineSeries; sP->setName("Poitrine");
+    auto *sT = new QLineSeries; sT->setName("Taille");
+    auto *sH = new QLineSeries; sH->setName("Hanches");
+    QPen pen(GOLD);                       pen.setWidth(3); sP->setPen(pen);
+    pen.setColor(QColor(154, 165, 177));  sT->setPen(pen);
+    pen.setColor(QColor(201, 123, 99));   sH->setPen(pen);
+
+    QStringList dates;
+    int x = 0;
+    for (int i = histo.size() - 1; i >= 0; --i, ++x) {          // du plus ancien au plus récent
+        dates << fr(histo[i].date.left(10));
+        sP->append(x, histo[i].poitrine);
+        sT->append(x, histo[i].taille);
+        sH->append(x, histo[i].hanches);
+    }
+    auto *chart = new QChart;
+    chart->addSeries(sP);
+    chart->addSeries(sT);
+    chart->addSeries(sH);
+    styleChart(chart, "Historique des mensurations (cm)");
+
+    auto *axisX = new QBarCategoryAxis;
+    axisX->append(dates);
+    axisX->setLabelsColor(TEXT);
+    auto *axisY = new QValueAxis;
+    axisY->setLabelFormat("%d");
+    axisY->setLabelsColor(TEXT);
+    axisY->setGridLineColor(QColor("#323236"));
+    chart->addAxis(axisX, Qt::AlignBottom);
+    chart->addAxis(axisY, Qt::AlignLeft);
+    for (QLineSeries *s : { sP, sT, sH }) {
+        s->attachAxis(axisX);
+        s->attachAxis(axisY);
+    }
+    auto *view = new QChartView(chart);
+    view->setRenderHint(QPainter::Antialiasing);
+    view->setStyleSheet("background: transparent; border: none;");
+    lay->addWidget(view, 1);
+
+    dlg.exec();
 }

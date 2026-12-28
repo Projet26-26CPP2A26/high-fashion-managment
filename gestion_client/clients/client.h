@@ -13,9 +13,11 @@ class Client
 {
 public:
     static constexpr int SEUIL_VIP = 100;   // score à partir duquel le client devient VIP
+    static constexpr double SEUIL_RETOUCHE = 2.0;   // écart (cm) à partir duquel une retouche est nécessaire
 
     // --- petites structures de résultat (pour l'affichage) ---
     struct Mesure {
+        int id = 0;                          // identifiant de la prise de mesures
         QString date;                        // yyyy-MM-dd
         double poitrine = 0, taille = 0, hanches = 0;
         double epaules = 0, manche = 0, hauteur = 0;
@@ -31,12 +33,18 @@ public:
     struct Stats {
         int total = 0;
         int vip = 0;
-        int inactifs = 0;                    // clients sans commande depuis 6 mois
+        int retouches = 0;                    // clients dont la morphologie a changé (retouches à prévoir)
         double scoreMoyen = 0;
     };
-    struct ClientInactif {
+    struct Evolution {                       // suivi morphologique d'un client
         int id = 0;
-        QString nom, mail, derniereCommande; // derniereCommande vide = jamais commandé
+        QString nom;
+        Mesure avant, apres;                 // avant-dernière et dernière prise de mesures
+        double ecartMax = 0;                 // plus grand écart (cm, valeur absolue)
+        bool retoucheNecessaire = false;     // au moins une mesure a bougé de 2 cm ou plus
+        QStringList retouches;               // 6 entrées (poitrine, taille, hanches, épaules, manche, hauteur) : retouche à faire, vide si aucune
+        QString niveau;                      // Aucune retouche / Retouche légère / Retouche importante
+        QString conseil;                     // résumé pour l'atelier
     };
 
     // --- constructeurs ---
@@ -84,6 +92,8 @@ public:
 
     static QList<Mesure> mesures(int clientId);                // historique des mensurations
     static bool ajouterMesure(int clientId, const Mesure &m);
+    static bool modifierMesure(const Mesure &m);               // m.id = prise de mesures à modifier
+    static bool supprimerMesure(int mesureId);
 
     static bool ajouterCommande(int clientId, double montant, bool *devientVip = nullptr);
     static bool recalculerScore(int clientId);                 // true si le client vient de devenir VIP
@@ -94,7 +104,8 @@ public:
 
     // --- métiers avancés ---
     static QString tailleRecommandee(int clientId, QString *detail = nullptr);  // XS..XXL selon la dernière mensuration
-    static QList<ClientInactif> clientsInactifs(int mois = 6);                  // clients à relancer
+    static bool evolutionClient(int clientId, Evolution &resultat);              // compare les 2 dernières prises de mesures
+    static QList<Evolution> evolutions();                                       // tous les clients ayant au moins 2 prises
 
     // dernier message d'erreur (lisible) en cas d'échec
     static QString derniereErreur();

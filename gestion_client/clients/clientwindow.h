@@ -36,9 +36,10 @@ private slots:
     void on_btnAnnuler_clicked();
     void on_btnAjouterMesure_clicked();
     void on_btnTaille_clicked();         // métier avancé : taille recommandée
-    void on_btnRappel_clicked();
+    void on_btnModifierMesure_clicked();   // modifier une prise de mesures de l'historique
+    void on_btnSupprimerMesure_clicked();  // supprimer une prise de mesures de l'historique
     void on_btnAjouterCommande_clicked();
-    void on_btnRelance_clicked();        // métier avancé : clients inactifs
+    void on_btnEvolution_clicked();      // métier avancé : évolution morphologique
 
     // Data refresh
     void refreshClients();       // CRUD "afficher" + rechercher + trier + KPI
@@ -60,7 +61,6 @@ private:
 
     // helpers
     int  currentId(QTableWidget *t) const;
-    void openMail(const QString &to, const QString &subject, const QString &body);
 
     Ui::ClientWindow *ui;
     int m_editId = -1;                  // -1 = ajout, sinon id du client en modification

@@ -250,17 +250,17 @@ AUREA / COLLECTION ATELIER</string></property>
               </widget>
              </item>
              <item>
-              <widget class="QFrame" name="cardInactifs">
-               <layout class="QVBoxLayout" name="cardInactifsLayout">
+              <widget class="QFrame" name="cardRetouches">
+               <layout class="QVBoxLayout" name="cardRetouchesLayout">
  <property name="leftMargin"><number>18</number></property><property name="topMargin"><number>15</number></property><property name="rightMargin"><number>18</number></property><property name="bottomMargin"><number>14</number></property><property name="spacing"><number>4</number></property>
                 <item>
-                 <layout class="QHBoxLayout" name="cardInactifsHead">
-                  <item><widget class="QLabel" name="capInactifs"><property name="text"><string>Clients inactifs (6 mois)</string></property><property name="role" stdset="0"><string>muted</string></property></widget></item>
-                  <item><spacer name="cardInactifsSp"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>10</width><height>10</height></size></property></spacer></item>
-                  <item><widget class="QLabel" name="iconInactifs"><property name="minimumSize"><size><width>30</width><height>30</height></size></property><property name="maximumSize"><size><width>30</width><height>30</height></size></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="role" stdset="0"><string>iconbox</string></property></widget></item>
+                 <layout class="QHBoxLayout" name="cardRetouchesHead">
+                  <item><widget class="QLabel" name="capRetouches"><property name="text"><string>Retouches à prévoir</string></property><property name="role" stdset="0"><string>muted</string></property></widget></item>
+                  <item><spacer name="cardRetouchesSp"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>10</width><height>10</height></size></property></spacer></item>
+                  <item><widget class="QLabel" name="iconRetouches"><property name="minimumSize"><size><width>30</width><height>30</height></size></property><property name="maximumSize"><size><width>30</width><height>30</height></size></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="role" stdset="0"><string>iconbox</string></property></widget></item>
                  </layout>
                 </item>
-                <item><widget class="QLabel" name="kpiInactifs"><property name="text"><string>0</string></property><property name="role" stdset="0"><string>kpi</string></property></widget></item>
+                <item><widget class="QLabel" name="kpiRetouches"><property name="text"><string>0</string></property><property name="role" stdset="0"><string>kpi</string></property></widget></item>
                </layout>
               </widget>
              </item>
@@ -452,6 +452,7 @@ AUREA / COLLECTION ATELIER</string></property>
                 </item>
                 <item><widget class="QPushButton" name="btnAjouterMesure"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Enregistrer ces mesures</string></property></widget></item>
                 <item><widget class="QPushButton" name="btnTaille"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Taille recommandée</string></property></widget></item>
+                <item><widget class="QPushButton" name="btnEvolution"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Évolution morphologique</string></property></widget></item>
                 <item>
                  <spacer name="spacerMes">
                   <property name="orientation"><enum>Qt::Vertical</enum></property>
@@ -467,26 +468,22 @@ AUREA / COLLECTION ATELIER</string></property>
  <property name="leftMargin"><number>20</number></property><property name="topMargin"><number>18</number></property><property name="rightMargin"><number>20</number></property><property name="bottomMargin"><number>16</number></property><property name="spacing"><number>10</number></property>
                 <item><widget class="QLabel" name="lblHist"><property name="text"><string>Historique des mesures</string></property><property name="role" stdset="0"><string>section</string></property></widget></item>
                 <item><widget class="QTableWidget" name="tableMesures"/></item>
+                <item>
+                 <layout class="QHBoxLayout" name="histButtonsLayout">
+                  <item>
+                   <spacer name="spacerHist">
+                    <property name="orientation"><enum>Qt::Horizontal</enum></property>
+                    <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+                   </spacer>
+                  </item>
+                  <item><widget class="QPushButton" name="btnModifierMesure"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Modifier la mesure sélectionnée</string></property></widget></item>
+                  <item><widget class="QPushButton" name="btnSupprimerMesure"><property name="minimumSize"><size><width>0</width><height>40</height></size></property><property name="text"><string>Supprimer la mesure sélectionnée</string></property></widget></item>
+                 </layout>
+                </item>
                </layout>
               </widget>
              </item>
             </layout>
-           </item>
-           <item>
-            <widget class="QFrame" name="panelRappel">
-             <layout class="QHBoxLayout" name="rappelLayout">
- <property name="leftMargin"><number>20</number></property><property name="topMargin"><number>14</number></property><property name="rightMargin"><number>20</number></property><property name="bottomMargin"><number>14</number></property><property name="spacing"><number>12</number></property>
-              <item><widget class="QLabel" name="lblRappel"><property name="text"><string>Rappel d'essayage par mail :</string></property><property name="role" stdset="0"><string>section</string></property></widget></item>
-              <item><widget class="QDateTimeEdit" name="dtEssayage"><property name="displayFormat"><string>dd/MM/yyyy HH:mm</string></property><property name="calendarPopup"><bool>true</bool></property></widget></item>
-              <item>
-               <spacer name="spacerRappel">
-                <property name="orientation"><enum>Qt::Horizontal</enum></property>
-                <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
-               </spacer>
-              </item>
-              <item><widget class="QPushButton" name="btnRappel"><property name="minimumSize"><size><width>200</width><height>40</height></size></property><property name="text"><string>Envoyer le rappel</string></property></widget></item>
-             </layout>
-            </widget>
            </item>
           </layout>
          </widget>
@@ -535,18 +532,6 @@ AUREA / COLLECTION ATELIER</string></property>
  <property name="leftMargin"><number>20</number></property><property name="topMargin"><number>18</number></property><property name="rightMargin"><number>20</number></property><property name="bottomMargin"><number>16</number></property><property name="spacing"><number>10</number></property>
               <item><widget class="QLabel" name="lblClassement"><property name="text"><string>Classement fidélité</string></property><property name="role" stdset="0"><string>section</string></property></widget></item>
               <item><widget class="QTableWidget" name="tableFidelite"/></item>
-              <item>
-               <layout class="QHBoxLayout" name="relanceLayout">
-                <item><widget class="QLabel" name="labelRelance"><property name="text"><string>Clients sans commande depuis 6 mois : relancez-les par mail.</string></property><property name="role" stdset="0"><string>muted</string></property></widget></item>
-                <item>
-                 <spacer name="spacerRelance">
-                  <property name="orientation"><enum>Qt::Horizontal</enum></property>
-                  <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
-                 </spacer>
-                </item>
-                <item><widget class="QPushButton" name="btnRelance"><property name="minimumSize"><size><width>260</width><height>40</height></size></property><property name="text"><string>Relancer les clients inactifs</string></property></widget></item>
-               </layout>
-              </item>
              </layout>
             </widget>
            </item>

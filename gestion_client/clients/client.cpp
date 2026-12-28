@@ -202,7 +202,9 @@ Client::Stats Client::statistiques()
         s.vip = q.value(1).toInt();
         s.scoreMoyen = q.value(2).toDouble();
     }
-    s.inactifs = clientsInactifs(6).size();
+    for (const Evolution &e : evolutions())
+        if (e.retoucheNecessaire)
+            ++s.retouches;
     return s;
 }
 
@@ -222,7 +224,7 @@ QList<Client::Mesure> Client::mesures(int clientId)
 {
     QList<Mesure> liste;
     QSqlQuery q;
-    q.prepare("SELECT date_mesure, poitrine, taille, hanches, epaules, manche, hauteur FROM mesures "
+    q.prepare("SELECT date_mesure, poitrine, taille, hanches, epaules, manche, hauteur, id FROM mesures "
               "WHERE client_id = :id ORDER BY date_mesure DESC, id DESC");
     q.bindValue(":id", clientId);
     if (!executer(q))
@@ -236,6 +238,7 @@ QList<Client::Mesure> Client::mesures(int clientId)
         m.epaules = q.value(4).toDouble();
         m.manche = q.value(5).toDouble();
         m.hauteur = q.value(6).toDouble();
+        m.id = q.value(7).toInt();
         liste << m;
     }
     return liste;
@@ -266,6 +269,81 @@ bool Client::ajouterMesure(int clientId, const Mesure &m)
                                .arg(m.hanches, 0, 'f', 0));
     u.bindValue(":id", clientId);
     executer(u);
+    return true;
+}
+
+// ---- résumé « mensuration » du client = dernière prise de mesures (mis à jour après modification / suppression)
+static void majResume(int clientId)
+{
+    const QList<Client::Mesure> m = Client::mesures(clientId);   // la plus récente en premier
+    QString resume = "Aucune mesure";
+    if (!m.isEmpty())
+        resume = QString("P%1 / T%2 / H%3")
+                     .arg(m[0].poitrine, 0, 'f', 0)
+                     .arg(m[0].taille, 0, 'f', 0)
+                     .arg(m[0].hanches, 0, 'f', 0);
+    QSqlQuery u;
+    u.prepare("UPDATE clients SET mensuration = :resume WHERE id = :id");
+    u.bindValue(":resume", resume);
+    u.bindValue(":id", clientId);
+    executer(u);
+}
+
+// client auquel appartient une prise de mesures (-1 si introuvable)
+static int clientDeMesure(int mesureId)
+{
+    QSqlQuery q;
+    q.prepare("SELECT client_id FROM mesures WHERE id = :id");
+    q.bindValue(":id", mesureId);
+    if (!executer(q))
+        return -1;
+    if (!q.next()) {
+        s_erreur = "Prise de mesures introuvable.";
+        return -1;
+    }
+    return q.value(0).toInt();
+}
+
+bool Client::modifierMesure(const Mesure &m)
+{
+    const QDate d = QDate::fromString(m.date.left(10), Qt::ISODate);
+    if (!d.isValid() || d > QDate::currentDate()) {
+        s_erreur = "La date de la prise de mesures doit être valide et ne pas être dans le futur.";
+        return false;
+    }
+    const int clientId = clientDeMesure(m.id);
+    if (clientId < 0)
+        return false;
+
+    QSqlQuery q;
+    q.prepare("UPDATE mesures SET date_mesure = :date, poitrine = :poitrine, taille = :taille, hanches = :hanches, "
+              "epaules = :epaules, manche = :manche, hauteur = :hauteur WHERE id = :id");
+    q.bindValue(":date", d.toString(Qt::ISODate));
+    q.bindValue(":poitrine", m.poitrine);
+    q.bindValue(":taille", m.taille);
+    q.bindValue(":hanches", m.hanches);
+    q.bindValue(":epaules", m.epaules);
+    q.bindValue(":manche", m.manche);
+    q.bindValue(":hauteur", m.hauteur);
+    q.bindValue(":id", m.id);
+    if (!executer(q))
+        return false;
+    majResume(clientId);
+    return true;
+}
+
+bool Client::supprimerMesure(int mesureId)
+{
+    const int clientId = clientDeMesure(mesureId);
+    if (clientId < 0)
+        return false;
+
+    QSqlQuery q;
+    q.prepare("DELETE FROM mesures WHERE id = :id");
+    q.bindValue(":id", mesureId);
+    if (!executer(q))
+        return false;
+    majResume(clientId);
     return true;
 }
 
@@ -396,27 +474,111 @@ QString Client::tailleRecommandee(int clientId, QString *detail)
     return tailles[best];
 }
 
-// ---------------------------------------------------------------- métier avancé 2 : clients inactifs
-// Clients dont la dernière commande date de plus de « mois » mois (ou qui n'ont jamais commandé).
-QList<Client::ClientInactif> Client::clientsInactifs(int mois)
+// ---------------------------------------------------------------- métier avancé 2 : évolution morphologique
+// Un corps change (poids, sport, grossesse...). On compare les DEUX DERNIÈRES prises de mesures
+// d'un client, mesure par mesure :
+//   - écart < 2 cm  -> rien à faire pour cette mesure
+//   - écart >= 2 cm -> une retouche précise est à faire (selon la mesure et le sens du changement)
+// Niveau global (plus grand écart) : < 2 cm : aucune retouche | 2 à 4 cm : légère | 4 cm et plus : importante
+static void analyser(Client::Evolution &e)
 {
-    QList<ClientInactif> liste;
+    struct Regle { const char *plus; const char *moins; };   // retouche si la mesure augmente / diminue
+    static const Regle regles[6] = {
+        { "Élargir la poitrine",   "Reprendre la poitrine"   },
+        { "Élargir la taille",     "Reprendre la taille"     },
+        { "Élargir les hanches",   "Reprendre les hanches"   },
+        { "Élargir les épaules",   "Reprendre les épaules"   },
+        { "Rallonger les manches", "Raccourcir les manches"  },
+        { "Rallonger la longueur", "Raccourcir la longueur"  }
+    };
+    const double a[] = { e.avant.poitrine, e.avant.taille, e.avant.hanches,
+                         e.avant.epaules, e.avant.manche, e.avant.hauteur };
+    const double b[] = { e.apres.poitrine, e.apres.taille, e.apres.hanches,
+                         e.apres.epaules, e.apres.manche, e.apres.hauteur };
+
+    e.retouches.clear();
+    QStringList aFaire;
+    double emax = 0;
+    for (int i = 0; i < 6; ++i) {
+        const double d = b[i] - a[i];
+        emax = qMax(emax, qAbs(d));
+        if (qAbs(d) >= Client::SEUIL_RETOUCHE) {
+            const QString action = QString::fromUtf8(d > 0 ? regles[i].plus : regles[i].moins);
+            e.retouches << action;
+            aFaire << action.toLower();
+        } else {
+            e.retouches << QString();
+        }
+    }
+    e.ecartMax = emax;
+    e.retoucheNecessaire = !aFaire.isEmpty();
+
+    if (!e.retoucheNecessaire) {
+        e.niveau = "Aucune retouche";
+        e.conseil = "Les mesures n'ont pas changé de façon significative : les vêtements existants vont toujours.";
+    } else {
+        e.niveau = emax >= 4 ? "Retouche importante" : "Retouche légère";
+        e.conseil = "À faire : " + aFaire.join(", ") + ".";
+    }
+}
+
+static Client::Mesure lireMesure(const QSqlQuery &q, int debut)
+{
+    Client::Mesure m;
+    m.date = q.value(debut).toString().left(10);
+    m.poitrine = q.value(debut + 1).toDouble();
+    m.taille = q.value(debut + 2).toDouble();
+    m.hanches = q.value(debut + 3).toDouble();
+    m.epaules = q.value(debut + 4).toDouble();
+    m.manche = q.value(debut + 5).toDouble();
+    m.hauteur = q.value(debut + 6).toDouble();
+    return m;
+}
+
+bool Client::evolutionClient(int clientId, Evolution &resultat)
+{
+    const QList<Mesure> m = mesures(clientId);   // du plus récent au plus ancien
+    if (m.size() < 2)
+        return false;
+    resultat = Evolution();
+    resultat.id = clientId;
+    resultat.apres = m[0];
+    resultat.avant = m[1];
+    analyser(resultat);
+    return true;
+}
+
+QList<Client::Evolution> Client::evolutions()
+{
+    QList<Evolution> liste;
     QSqlQuery q;
-    q.prepare("SELECT c.id, c.nom, c.mail, MAX(o.date_commande) "
-              "FROM clients c LEFT JOIN commandes o ON o.client_id = c.id "
-              "GROUP BY c.id, c.nom, c.mail "
-              "HAVING MAX(o.date_commande) IS NULL OR MAX(o.date_commande) < :limite "
-              "ORDER BY MAX(o.date_commande)");
-    q.bindValue(":limite", QDate::currentDate().addMonths(-mois).toString(Qt::ISODate));
+    // ROW_NUMBER : rn = 1 pour la dernière prise de mesures de chaque client, rn = 2 pour l'avant-dernière
+    q.prepare("SELECT c.id, c.nom, m.date_mesure, m.poitrine, m.taille, m.hanches, m.epaules, m.manche, m.hauteur, m.rn "
+              "FROM clients c JOIN ("
+              "  SELECT client_id, date_mesure, poitrine, taille, hanches, epaules, manche, hauteur, "
+              "         ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY date_mesure DESC, id DESC) rn "
+              "  FROM mesures) m ON m.client_id = c.id "
+              "WHERE m.rn <= 2 ORDER BY c.id, m.rn");
     if (!executer(q))
         return liste;
+
+    Evolution cour;
+    bool aDerniere = false;
     while (q.next()) {
-        ClientInactif c;
-        c.id = q.value(0).toInt();
-        c.nom = q.value(1).toString();
-        c.mail = q.value(2).toString();
-        c.derniereCommande = q.value(3).toString().left(10);   // garde yyyy-MM-dd
-        liste << c;
+        const int id = q.value(0).toInt();
+        const int rn = q.value(9).toInt();
+        if (rn == 1) {
+            cour = Evolution();
+            cour.id = id;
+            cour.nom = q.value(1).toString();
+            cour.apres = lireMesure(q, 2);
+            aDerniere = true;
+        } else if (rn == 2 && aDerniere && cour.id == id) {
+            cour.avant = lireMesure(q, 2);
+            analyser(cour);
+            liste << cour;
+            aDerniere = false;
+        }
     }
     return liste;
 }
