@@ -1,16 +1,17 @@
-QT += widgets sql printsupport serialport network opengl
+QT += widgets sql printsupport serialport network opengl charts
 CONFIG += c++17
 TEMPLATE = app
 TARGET = AUREA
 QMAKE_CXXFLAGS_DEBUG += -O1
 win32: LIBS += -luser32 -ldwmapi -lole32 -luuid
 
-MODULES = Integration Database Employes
+MODULES = Integration Database Employes Clients
 
 INCLUDEPATH += Integration Database
 INCLUDEPATH += Employes/Assistant Employes/Crud Employes/Metier Employes/Arduino Employes/Animations
 INCLUDEPATH += Employes/Suivi/Donnees Employes/Suivi/Employe Employes/Suivi/Responsable
 INCLUDEPATH += Employes/Extras/Interface Employes/Extras/Outils
+INCLUDEPATH += Clients/Crud
 
 SOURCES += main.cpp
 for(module, MODULES) {

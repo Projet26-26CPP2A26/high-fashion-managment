@@ -24,6 +24,7 @@ SectionBar::SectionBar(ModulePage *module, QWidget *parent)
         tab->setCursor(Qt::PointingHandCursor);
         group->addButton(tab, i);
         row->addWidget(tab);
+        tab->setMinimumWidth(tab->fontMetrics().horizontalAdvance(tab->text()) + 62);
         m_tabs.append(tab);
         connect(tab, &QPushButton::clicked, module, [module, i] {
             module->openSection(i);
@@ -47,4 +48,5 @@ void SectionBar::count(int index, int value)
 {
     const QString title = QStringLiteral("  ") + m_module->sections().at(index).title();
     m_tabs[index]->setText(value ? title + QStringLiteral("  ·  %1").arg(value) : title);
+    m_tabs[index]->setMinimumWidth(m_tabs[index]->fontMetrics().horizontalAdvance(m_tabs[index]->text()) + 62);
 }

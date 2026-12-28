@@ -2,6 +2,7 @@
 #include "LogoAnimation.h"
 #include "TransitionAnimation.h"
 #include "UiAnimations.h"
+#include "clientspage.h"
 #include "dialogskin.h"
 #include "employeespage.h"
 #include "icons.h"
@@ -58,6 +59,9 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     m_employees = new EmployeesPage(store, demo);
     addModule(QStringLiteral("Gestion des employés"), Icons::People, [this] {
         return m_employees;
+    });
+    addModule(QStringLiteral("Gestion des clients"), Icons::Star, [] {
+        return new ClientsPage;
     });
 
     QVector<QPushButton *> buttons;
@@ -151,7 +155,7 @@ QFrame *MainWindow::buildTitleBar()
     m_date->setObjectName("dateLabel");
     row->addLayout(titles, 1);
     row->addWidget(m_search);
-    row->addWidget(m_date);
+    row->addWidget(m_date, 0, Qt::AlignVCenter);
     return bar;
 }
 
