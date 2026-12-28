@@ -170,7 +170,7 @@ Client::Stats Client::statistiques()
         s.vip = q.value(1).toInt();
         s.scoreMoyen = q.value(2).toDouble();
     }
-    s.inactifs = clientsInactifs(6).size();
+    s.retouches = nombreRetouches();
     return s;
 }
 
@@ -189,7 +189,7 @@ QList<Client::Mesure> Client::mesures(int clientId)
 {
     QList<Mesure> liste;
     QSqlQuery q;
-    q.prepare("SELECT date_mesure, poitrine, taille, hanches, epaules, manche, hauteur FROM mesures "
+    q.prepare("SELECT date_mesure, poitrine, taille, hanches, epaules, manche, hauteur, id FROM mesures "
               "WHERE client_id = :id ORDER BY date_mesure DESC, id DESC");
     q.bindValue(":id", clientId);
     if (!executer(q))
@@ -203,6 +203,7 @@ QList<Client::Mesure> Client::mesures(int clientId)
         m.epaules = q.value(4).toDouble();
         m.manche = q.value(5).toDouble();
         m.hauteur = q.value(6).toDouble();
+        m.id = q.value(7).toInt();
         liste << m;
     }
     return liste;
@@ -223,16 +224,7 @@ bool Client::ajouterMesure(int clientId, const Mesure &m)
     q.bindValue(":hauteur", m.hauteur);
     if (!executer(q))
         return false;
-
-    QSqlQuery u;
-    u.prepare("UPDATE clients SET mensuration = :resume WHERE id = :id");
-    u.bindValue(":resume", QString("P%1 / T%2 / H%3")
-                               .arg(m.poitrine, 0, 'f', 0)
-                               .arg(m.taille, 0, 'f', 0)
-                               .arg(m.hanches, 0, 'f', 0));
-    u.bindValue(":id", clientId);
-    executer(u);
-    return true;
+    return actualiserResume(clientId);
 }
 
 bool Client::ajouterCommande(int clientId, double montant, bool *devientVip)
@@ -357,27 +349,4 @@ QString Client::tailleRecommandee(int clientId, QString *detail)
                       .arg(tailles[iP], tailles[iT], tailles[iH])
                       .arg(QDate::fromString(d.date.left(10), Qt::ISODate).toString("dd/MM/yyyy"));
     return tailles[best];
-}
-
-QList<Client::ClientInactif> Client::clientsInactifs(int mois)
-{
-    QList<ClientInactif> liste;
-    QSqlQuery q;
-    q.prepare("SELECT c.id, c.nom, c.mail, TO_CHAR(MAX(o.date_commande), 'YYYY-MM-DD') "
-              "FROM clients c LEFT JOIN commandes o ON o.client_id = c.id "
-              "GROUP BY c.id, c.nom, c.mail "
-              "HAVING MAX(o.date_commande) IS NULL OR MAX(o.date_commande) < TO_DATE(:limite, 'YYYY-MM-DD') "
-              "ORDER BY MAX(o.date_commande)");
-    q.bindValue(":limite", QDate::currentDate().addMonths(-mois).toString(Qt::ISODate));
-    if (!executer(q))
-        return liste;
-    while (q.next()) {
-        ClientInactif c;
-        c.id = q.value(0).toInt();
-        c.nom = q.value(1).toString();
-        c.mail = q.value(2).toString();
-        c.derniereCommande = q.value(3).toString().left(10);
-        liste << c;
-    }
-    return liste;
 }

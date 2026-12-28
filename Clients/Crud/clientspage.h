@@ -1,4 +1,5 @@
 #pragma once
+#include "arduino.h"
 #include "modulepage.h"
 
 class QChart;
@@ -19,6 +20,14 @@ public:
     QString help() const override;
     void setActive(bool active) override;
 
+    static QString fr(const QString &iso);
+    static QString cm(double valeur);
+    static void fillRow(QTableWidget *t, int row, int id, const QStringList &values);
+    static void setupTable(QTableWidget *t, const QStringList &headers);
+    static void styleChart(QChart *chart, const QString &title);
+
+    static const QColor Gold, Grey, Text;
+
 private slots:
     void on_btnNouveau_clicked();
     void on_btnModifier_clicked();
@@ -29,16 +38,13 @@ private slots:
     void on_btnAnnuler_clicked();
     void on_btnAjouterMesure_clicked();
     void on_btnTaille_clicked();
-    void on_btnRappel_clicked();
+    void on_btnEvolution_clicked();
+    void on_btnAlerte_clicked();
+    void on_btnModifierMesure_clicked();
+    void on_btnSupprimerMesure_clicked();
     void on_btnAjouterCommande_clicked();
-    void on_btnRelance_clicked();
 
 private:
-    static QString fr(const QString &iso);
-    static void fillRow(QTableWidget *t, int row, int id, const QStringList &values);
-    static void setupTable(QTableWidget *t, const QStringList &headers);
-    static void styleChart(QChart *chart, const QString &title);
-
     void setupIcons();
     void setupTables();
     void setupCombos();
@@ -51,9 +57,9 @@ private:
     void startAdd();
     bool startEdit(int id);
     int currentId(QTableWidget *t) const;
-    void openMail(const QString &to, const QString &subject, const QString &body);
+    bool connectArduino();
 
-    static const QColor Gold, Grey, Text;
     Ui::ClientsPage *ui;
+    Arduino m_arduino;
     int m_editId = -1;
 };

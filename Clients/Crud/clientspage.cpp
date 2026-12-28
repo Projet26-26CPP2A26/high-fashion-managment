@@ -1,22 +1,21 @@
 #include "clientspage.h"
 #include "UiAnimations.h"
+#include "alerteretouche.h"
+#include "badgelink.h"
 #include "client.h"
 #include "dialogskin.h"
+#include "evolutiondialog.h"
+#include "mesuredialog.h"
 #include "polish.h"
 #include "pdfexport.h"
 #include "ui_clientspage.h"
 
 #include <QDate>
-#include <QDesktopServices>
-#include <QDialog>
 #include <QFileDialog>
 #include <QHeaderView>
 #include <QLocale>
 #include <QSignalBlocker>
 #include <QTableWidget>
-#include <QUrl>
-#include <QUrlQuery>
-#include <QVBoxLayout>
 #include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QBarSeries>
 #include <QtCharts/QBarSet>
@@ -34,6 +33,11 @@ QString ClientsPage::fr(const QString &iso)
 {
     const QDate d = QDate::fromString(iso, Qt::ISODate);
     return d.isValid() ? d.toString("dd/MM/yyyy") : iso;
+}
+
+QString ClientsPage::cm(double valeur)
+{
+    return QLocale().toString(valeur, 'f', 1) + " cm";
 }
 
 void ClientsPage::fillRow(QTableWidget *t, int row, int id, const QStringList &values)
@@ -65,8 +69,8 @@ ClientsPage::ClientsPage(QWidget *parent)
           {
               Section("Clients", "Clients", "Fiches, coordonnées et catégories de l'atelier.", Icons::People),
               Section("Ajouter", "Fiche client", "Créez ou modifiez la fiche d'un client.", Icons::AddPerson),
-              Section("Mensurations", "Fiche de mensurations", "Mesures, taille recommandée et rappel d'essayage.", Icons::Ruler),
-              Section("Fidélité && VIP", "Fidélité & VIP", "Score, classement et relance des clients inactifs.", Icons::Star),
+              Section("Mensurations", "Fiche de mensurations", "Mesures, taille recommandée et retouches à prévoir.", Icons::Ruler),
+              Section("Fidélité && VIP", "Fidélité & VIP", "Score, classement et clients VIP.", Icons::Star),
               Section("Statistiques", "Statistiques", "Répartition des clients et meilleurs scores.", Icons::Chart),
           },
           parent)
@@ -76,7 +80,6 @@ ClientsPage::ClientsPage(QWidget *parent)
     setupIcons();
     setupTables();
     setupCombos();
-    ui->dtEssayage->setDateTime(QDateTime::currentDateTime().addDays(2));
     ui->deNaissance->setDate(QDate(2000, 1, 1));
     connect(ui->lineSearch, &QLineEdit::textChanged, this, &ClientsPage::refreshClients);
     connect(ui->comboFiltre, &QComboBox::currentIndexChanged, this, &ClientsPage::refreshClients);
@@ -98,7 +101,7 @@ void ClientsPage::setupIcons()
     ui->lineSearch->addAction(QIcon(Icons::pixmap(Icons::Search, QColor("#8f8c86"), 16)), QLineEdit::LeadingPosition);
     ui->iconTotal->setPixmap(Icons::pixmap(Icons::People, gold, 18));
     ui->iconVip->setPixmap(Icons::pixmap(Icons::Star, gold, 18));
-    ui->iconInactifs->setPixmap(Icons::pixmap(Icons::Clock, gold, 18));
+    ui->iconRetouches->setPixmap(Icons::pixmap(Icons::Ruler, gold, 18));
     ui->iconScore->setPixmap(Icons::pixmap(Icons::Chart, gold, 18));
 }
 
@@ -157,15 +160,21 @@ QString ClientsPage::help() const
 {
     return "Clients : ajouter, modifier (double-clic), supprimer, rechercher, filtrer, trier et exporter en PDF.\n\n"
            "Mensurations : enregistrez les mesures, consultez l'historique et obtenez la taille recommandée. "
-           "Le rappel d'essayage s'ouvre dans votre messagerie.\n\n"
-           "Fidélité : le score suit les commandes. À partir de 100 points, le client devient VIP. "
-           "Les clients sans commande depuis 6 mois peuvent être relancés.";
+           "L'évolution compare les deux dernières prises : à partir de 2 cm d'écart, une retouche est proposée. "
+           "« Alerter l'atelier » l'affiche sur l'écran Arduino.\n\n"
+           "Fidélité : le score suit les commandes. À partir de 100 points, le client devient VIP.";
 }
 
 void ClientsPage::setActive(bool active)
 {
-    if (active && current() != 1)
-        showPage(current());
+    if (active) {
+        connectArduino();
+        if (current() != 1)
+            showPage(current());
+    } else {
+        m_arduino.close_arduino();
+        BadgeLink::instance().pause(false);
+    }
 }
 
 void ClientsPage::showPage(int index)
@@ -210,7 +219,7 @@ void ClientsPage::refreshClients()
     const Client::Stats s = Client::statistiques();
     ui->kpiTotal->setText(QString::number(s.total));
     ui->kpiVip->setText(QString::number(s.vip));
-    ui->kpiInactifs->setText(QString::number(s.inactifs));
+    ui->kpiRetouches->setText(QString::number(s.retouches));
     ui->kpiScore->setText(QString::number(s.scoreMoyen, 'f', 0));
 
     reloadClientCombos();
@@ -360,19 +369,6 @@ void ClientsPage::on_btnExportPdf_clicked()
     Fx::toast(this, "PDF exporté avec succès.");
 }
 
-void ClientsPage::openMail(const QString &to, const QString &subject, const QString &body)
-{
-    QUrl url;
-    url.setScheme("mailto");
-    url.setPath(to);
-    QUrlQuery q;
-    q.addQueryItem("subject", subject);
-    q.addQueryItem("body", body);
-    url.setQuery(q);
-    if (!QDesktopServices::openUrl(url))
-        DialogSkin::warn(this, "Mail", "Aucune application de messagerie trouvée.\n\nDestinataire : " + to);
-}
-
 void ClientsPage::refreshMesures()
 {
     const int id = ui->comboClientMes->currentData().toInt();
@@ -384,9 +380,9 @@ void ClientsPage::refreshMesures()
         const int r = t->rowCount();
         t->insertRow(r);
         QStringList v = { fr(m.date) };
-        for (double val : { m.poitrine, m.taille, m.hanches, m.epaules, m.manche, m.hauteur })
-            v << QString::number(val, 'f', 1) + " cm";
-        fillRow(t, r, id, v);
+        for (double val : m.valeurs())
+            v << cm(val);
+        fillRow(t, r, m.id, v);
         if (first) {
             ui->sbPoitrine->setValue(m.poitrine);
             ui->sbTaille->setValue(m.taille);
@@ -418,6 +414,8 @@ void ClientsPage::on_btnAjouterMesure_clicked()
     }
 
     refreshMesures();
+    if (m_arduino.is_connected())
+        m_arduino.write_to_arduino(AlerteRetouche::message(id, ui->comboClientMes->currentText()));
     Fx::toast(this, "Mesures enregistrées dans l'historique.");
 }
 
@@ -434,18 +432,74 @@ void ClientsPage::on_btnTaille_clicked()
                              ui->comboClientMes->currentText() + " : taille " + t + "\n\n" + detail);
 }
 
-void ClientsPage::on_btnRappel_clicked()
+void ClientsPage::on_btnEvolution_clicked()
 {
+    if (ui->comboClientMes->count() == 0) return;
     const int id = ui->comboClientMes->currentData().toInt();
-    Client c;
-    if (!Client::charger(id, c)) return;
+    const QString nom = ui->comboClientMes->currentText();
+    Client::Evolution evolution;
+    if (!Client::evolutionClient(id, evolution)) {
+        DialogSkin::info(this, "AUREA", "Il faut au moins deux prises de mesures pour suivre l'évolution de " + nom + ".");
+        return;
+    }
+    EvolutionDialog dialog(this, id, nom, evolution);
+    DialogSkin::run(dialog);
+}
 
-    const QString when = QLocale(QLocale::French).toString(ui->dtEssayage->dateTime(), "dddd d MMMM yyyy 'à' HH:mm");
-    openMail(c.getMail(),
-             "AUREA — Rappel de votre essayage",
-             "Bonjour " + c.getNom() + ",\n\n"
-             "Nous vous rappelons votre rendez-vous d'essayage à l'atelier AUREA :\n\n  " + when +
-             "\n\nN'hésitez pas à nous contacter pour toute modification.\n\nÀ très bientôt,\nL'équipe AUREA");
+bool ClientsPage::connectArduino()
+{
+    if (!m_arduino.is_connected() && BadgeLink::instance().pause(true))
+        m_arduino.connect_arduino();
+    return m_arduino.is_connected();
+}
+
+void ClientsPage::on_btnAlerte_clicked()
+{
+    if (ui->comboClientMes->count() == 0) return;
+    if (!connectArduino()) {
+        DialogSkin::warn(this, "Arduino", "Arduino non connecté.\n\nBranchez la carte puis réessayez.");
+        return;
+    }
+    m_arduino.write_to_arduino(AlerteRetouche::message(ui->comboClientMes->currentData().toInt(),
+                                                       ui->comboClientMes->currentText()));
+    Fx::toast(this, "Alerte envoyée à l'atelier.");
+}
+
+void ClientsPage::on_btnModifierMesure_clicked()
+{
+    const int id = currentId(ui->tableMesures);
+    for (const Client::Mesure &m : Client::mesures(ui->comboClientMes->currentData().toInt())) {
+        if (m.id != id)
+            continue;
+        MesureDialog dialog(this, m);
+        if (DialogSkin::run(dialog) != QDialog::Accepted)
+            return;
+        if (!Client::modifierMesure(dialog.resultat())) {
+            DialogSkin::warn(this, "Erreur", Client::derniereErreur());
+            return;
+        }
+        refreshMesures();
+        Fx::toast(this, "Prise de mesures modifiée.");
+        return;
+    }
+    DialogSkin::info(this, "AUREA", "Sélectionnez d'abord une prise de mesures dans l'historique.");
+}
+
+void ClientsPage::on_btnSupprimerMesure_clicked()
+{
+    const int id = currentId(ui->tableMesures);
+    if (id <= 0) {
+        DialogSkin::info(this, "AUREA", "Sélectionnez d'abord une prise de mesures dans l'historique.");
+        return;
+    }
+    const QString date = ui->tableMesures->item(ui->tableMesures->currentRow(), 0)->text();
+    if (!DialogSkin::ask(this, "Supprimer", "Supprimer la prise de mesures du " + date + " ?", "Supprimer", "Annuler"))
+        return;
+    if (!Client::supprimerMesure(id)) {
+        DialogSkin::warn(this, "Erreur", Client::derniereErreur());
+        return;
+    }
+    refreshMesures();
 }
 
 void ClientsPage::on_btnAjouterCommande_clicked()
@@ -484,44 +538,6 @@ void ClientsPage::refreshFidelite()
                   QString::number(l.score), level, l.categorie });
         if (l.categorie == "VIP") t->item(r, 5)->setForeground(Gold);
     }
-}
-
-void ClientsPage::on_btnRelance_clicked()
-{
-    const QList<Client::ClientInactif> inactifs = Client::clientsInactifs(6);
-    if (inactifs.isEmpty()) {
-        DialogSkin::info(this, "AUREA", "Aucun client inactif depuis 6 mois.");
-        return;
-    }
-
-    QDialog dlg(this);
-    dlg.setWindowTitle("Clients inactifs (6 mois)");
-    dlg.resize(620, 420);
-    auto *lay = new QVBoxLayout(&dlg);
-    auto *t = new QTableWidget;
-    setupTable(t, { "Client", "Mail", "Dernière commande" });
-    for (const auto &c : inactifs) {
-        const int r = t->rowCount();
-        t->insertRow(r);
-        fillRow(t, r, c.id, { c.nom, c.mail, c.derniereCommande.isEmpty() ? "Jamais" : fr(c.derniereCommande) });
-    }
-    auto *btn = new QPushButton("Envoyer un mail de relance au client sélectionné");
-    lay->addWidget(t);
-    lay->addWidget(btn);
-
-    connect(btn, &QPushButton::clicked, &dlg, [&] {
-        const int r = t->currentRow();
-        if (r < 0) {
-            DialogSkin::info(&dlg, "AUREA", "Sélectionnez un client dans la liste.");
-            return;
-        }
-        openMail(t->item(r, 1)->text(), "AUREA — Vous nous manquez",
-                 "Bonjour " + t->item(r, 0)->text() + ",\n\nCela fait un moment que nous ne vous avons pas vu "
-                 "à l'atelier AUREA. Une remise vous attend pour votre prochaine commande.\n\nL'équipe AUREA");
-    });
-    btn->setProperty("primary", true);
-    TablePolish::apply(&dlg);
-    DialogSkin::run(dlg);
 }
 
 void ClientsPage::styleChart(QChart *chart, const QString &title)

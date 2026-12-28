@@ -10,12 +10,16 @@ class Client
 {
 public:
     static constexpr int SEUIL_VIP = 100;
+    static constexpr double SEUIL_RETOUCHE = 2;
+    static constexpr double SEUIL_IMPORTANT = 4;
 
     class Mesure {
     public:
+        int id = 0;
         QString date;
         double poitrine = 0, taille = 0, hanches = 0;
         double epaules = 0, manche = 0, hauteur = 0;
+        QList<double> valeurs() const { return { poitrine, taille, hanches, epaules, manche, hauteur }; }
     };
     class LigneFidelite {
     public:
@@ -30,13 +34,17 @@ public:
     public:
         int total = 0;
         int vip = 0;
-        int inactifs = 0;
+        int retouches = 0;
         double scoreMoyen = 0;
     };
-    class ClientInactif {
+    class Evolution {
     public:
-        int id = 0;
-        QString nom, mail, derniereCommande;
+        Mesure avant, apres;
+        QList<double> ecarts;
+        QStringList retouches;
+        QString conseil;
+        int principale = 0;
+        int niveau = 0;
     };
 
     Client() {}
@@ -78,6 +86,9 @@ public:
 
     static QList<Mesure> mesures(int clientId);
     static bool ajouterMesure(int clientId, const Mesure &m);
+    static bool modifierMesure(const Mesure &m);
+    static bool supprimerMesure(int mesureId);
+    static QStringList nomsMesures();
 
     static bool ajouterCommande(int clientId, double montant, bool *devientVip = nullptr);
     static bool recalculerScore(int clientId);
@@ -87,7 +98,8 @@ public:
     static QList<QPair<QString, int>> topScores(int n);
 
     static QString tailleRecommandee(int clientId, QString *detail = nullptr);
-    static QList<ClientInactif> clientsInactifs(int mois = 6);
+    static bool evolutionClient(int clientId, Evolution &resultat);
+    static int nombreRetouches();
 
     static QString derniereErreur()
     {
@@ -98,6 +110,9 @@ private:
     static bool executer(QSqlQuery &q);
     static QString traduire(const QString &texte);
     static int indice(double valeur, const QList<double> &seuils);
+    static int clientDeMesure(int mesureId);
+    static bool actualiserResume(int clientId);
+    static void analyser(Evolution &e);
 
     static QString erreurSql;
     int id = -1;
