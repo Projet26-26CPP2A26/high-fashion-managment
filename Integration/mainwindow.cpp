@@ -8,6 +8,7 @@
 #include "icons.h"
 #include "materialspage.h"
 #include "orderspage.h"
+#include "productionpage.h"
 #include "sectionbar.h"
 #include <QButtonGroup>
 #include <QCloseEvent>
@@ -70,6 +71,9 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     });
     addModule(QStringLiteral("Gestion des matières"), Icons::Scissors, [] {
         return new MaterialsPage;
+    });
+    addModule(QStringLiteral("Gestion de production"), Icons::Clock, [] {
+        return new ProductionPage;
     });
 
     QVector<QPushButton *> buttons;
