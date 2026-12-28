@@ -383,7 +383,7 @@ void BadgePage::enter()
 {
     m_ready = m_service.ready();
     if (!m_ready) {
-        report(false, QStringLiteral("Tables des badges absentes : exécutez oracle/03_badges.sql."));
+        report(false, QStringLiteral("Tables des badges absentes : lancez CreateDatabase.bat."));
         return;
     }
     if (m_store.setting(QStringLiteral("scans_imported")).isEmpty()) {

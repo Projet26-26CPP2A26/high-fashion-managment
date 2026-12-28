@@ -1,15 +1,31 @@
 #include "oracleconnection.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QSettings>
 #include <QSqlQuery>
 #include <QStringList>
 #include <QSysInfo>
 #include <QtGlobal>
 
-namespace {
-QString envOr(const char *name, const QString &fallback)
+QString OracleConnection::option(const char *variable, const QString &key, const QString &fallback)
 {
-    const QString value = qEnvironmentVariable(name);
-    return value.isEmpty() ? fallback : value;
+    const QString value = qEnvironmentVariable(variable);
+    if (!value.isEmpty()) {
+        return value;
+    }
+    QDir folder(QCoreApplication::applicationDirPath());
+    do {
+        if (folder.exists(QStringLiteral("oracle.local.ini"))) {
+            const QSettings file(folder.filePath(QStringLiteral("oracle.local.ini")), QSettings::IniFormat);
+            return file.value(QStringLiteral("oracle/") + key, fallback).toString();
+        }
+    } while (folder.cdUp());
+    return fallback;
 }
+
+QString OracleConnection::password()
+{
+    return option("AUREA_ORACLE_PASSWORD", QStringLiteral("password"), QString());
 }
 
 OracleConnection &OracleConnection::instance()
@@ -21,9 +37,9 @@ OracleConnection &OracleConnection::instance()
 OracleConnection::Settings OracleConnection::settings()
 {
     Settings s;
-    s.dsn = envOr("AUREA_ORACLE_DSN", QStringLiteral("Source_Projet2A"));
-    s.user = envOr("AUREA_ORACLE_USER", QStringLiteral("hsan"));
-    s.hasPassword = !qEnvironmentVariable("AUREA_ORACLE_PASSWORD").isEmpty();
+    s.dsn = option("AUREA_ORACLE_DSN", QStringLiteral("dsn"), QStringLiteral("Source_Projet2A"));
+    s.user = option("AUREA_ORACLE_USER", QStringLiteral("user"), QStringLiteral("integration"));
+    s.hasPassword = !password().isEmpty();
     return s;
 }
 
@@ -91,11 +107,10 @@ bool OracleConnection::open()
     }
 
     const Settings s = settings();
-    QString password = qEnvironmentVariable("AUREA_ORACLE_PASSWORD");
+    QString password = OracleConnection::password();
     if (password.isEmpty()) {
-        m_message = QStringLiteral("Le mot de passe Oracle n'est pas configuré.\n"
-                                   "Définissez la variable d'environnement AUREA_ORACLE_PASSWORD "
-                                   "(Qt Creator : Projets → Exécuter → Environnement d'exécution), puis relancez.");
+        m_message = QStringLiteral("La base Oracle INTEGRATION n'est pas configurée.\n"
+                                   "Lancez CreateDatabase.bat dans le dossier du projet, puis relancez AUREA.");
         m_error = QSqlError(QStringLiteral("AUREA_ORACLE_PASSWORD"), m_message, QSqlError::ConnectionError);
         return false;
     }
@@ -199,7 +214,7 @@ QString OracleConnection::diagnostics() const
 void OracleConnection::warmUp()
 {
     const Settings s = settings();
-    const QString password = qEnvironmentVariable("AUREA_ORACLE_PASSWORD");
+    const QString password = OracleConnection::password();
     if (password.isEmpty() || !driverAvailable()) {
         return;
     }

@@ -13,7 +13,7 @@ namespace {
 bool appRunning()
 {
     QLocalSocket socket;
-    socket.connectToServer(QStringLiteral("AUREA_app"));
+    socket.connectToServer(QStringLiteral("AUREA_integration_app"));
     return socket.waitForConnected(150);
 }
 }
@@ -22,14 +22,14 @@ int BadgeWatcher::run(const QStringList &forward)
 {
     {
         QLocalSocket other;
-        other.connectToServer(QStringLiteral("AUREA_watch"));
+        other.connectToServer(QStringLiteral("AUREA_integration_watch"));
         if (other.waitForConnected(150)) {
             return 0;
         }
     }
-    QLocalServer::removeServer(QStringLiteral("AUREA_watch"));
+    QLocalServer::removeServer(QStringLiteral("AUREA_integration_watch"));
     QLocalServer server;
-    server.listen(QStringLiteral("AUREA_watch"));
+    server.listen(QStringLiteral("AUREA_integration_watch"));
 
     QSerialPort port;
     QByteArray buffer;

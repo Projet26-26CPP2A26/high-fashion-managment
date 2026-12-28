@@ -9,7 +9,7 @@
 #include "employeedesk.h"
 #include "employeemodule.h"
 #include "employeerepository.h"
-#include "employeewindow.h"
+#include "mainwindow.h"
 #include "UiAnimations.h"
 #include "greeting.h"
 #include "logindialog.h"
@@ -68,9 +68,9 @@ int main(int argc, char *argv[])
     }
 #endif
     QApplication app(argc, argv);
-    app.setApplicationName("AUREA");
+    app.setApplicationName("AUREA Integration");
     app.setOrganizationName("Velora");
-    app.setApplicationDisplayName("AUREA — Gestion des employés");
+    app.setApplicationDisplayName("AUREA — Atelier haute couture");
     app.setWindowIcon(QIcon(":/assets/logo_aurea.png"));
     app.setStyle("Fusion");
     QLocale::setDefault(QLocale(QLocale::French, QLocale::France));
@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
     Fx::installFrames();
 
     QCommandLineParser parser;
-    parser.setApplicationDescription("AUREA — Gestion des employés (C++ / Qt Widgets)");
+    parser.setApplicationDescription("AUREA — Atelier haute couture (C++ / Qt Widgets)");
     parser.addHelpOption();
     parser.addOption({"oracle-test", "Tester la connexion Oracle (ODBC, DSN Source_Projet2A) puis quitter."});
     parser.addOption({"oracle-test-modules",
@@ -122,9 +122,9 @@ int main(int argc, char *argv[])
         }
     } oracleShutdown;
     app.setQuitOnLastWindowClosed(false);
-    QLocalServer::removeServer(QStringLiteral("AUREA_app"));
+    QLocalServer::removeServer(QStringLiteral("AUREA_integration_app"));
     QLocalServer alive;
-    alive.listen(QStringLiteral("AUREA_app"));
+    alive.listen(QStringLiteral("AUREA_integration_app"));
     QProcess::startDetached(
         QCoreApplication::applicationFilePath(), QStringList(forward) << QStringLiteral("--watch"), QDir::currentPath());
     QString pendingBadge = parser.value("badge");
@@ -245,7 +245,7 @@ int main(int argc, char *argv[])
     };
     std::unique_ptr<LoginDialog> next(makeLogin());
     std::unique_ptr<EmployeeDesk> desk;
-    std::unique_ptr<EmployeeWindow> window;
+    std::unique_ptr<MainWindow> window;
 
     for (;;) {
         std::unique_ptr<LoginDialog> login = std::move(next);
@@ -396,12 +396,12 @@ int main(int argc, char *argv[])
         } else {
             const int ever = store.countEvents(adminName, adminEvent, QDate()),
                       before = store.countEvents(adminName, adminEvent, today);
-            window.reset(new EmployeeWindow(store, demo));
+            window.reset(new MainWindow(store, demo));
             MorphOverlay::breathe();
             if (!window->ready()) {
                 window.reset();
                 stop(QString("Impossible de lire la table EMPLOYEES avec l'utilisateur « %1 ».\n"
-                             "Vérifiez que oracle/01_schema.sql a été exécuté avec cet utilisateur.")
+                             "Vérifiez que CreateDatabase.bat a été exécuté avec cet utilisateur.")
                         .arg(OracleConnection::settings().user));
                 continue;
             }
@@ -414,7 +414,7 @@ int main(int argc, char *argv[])
                 }
             }
             space = window.get();
-            QObject::connect(window.get(), &EmployeeWindow::closed, &loop, [&](bool again) {
+            QObject::connect(window.get(), &MainWindow::closed, &loop, [&](bool again) {
                 leave(again, QStringLiteral("À bientôt"), QStringLiteral("Vos données sont enregistrées."));
             });
             MorphOverlay::prepare(window.get());

@@ -58,6 +58,8 @@ private:
 
     ~OracleConnection() = default;
 
+    static QString option(const char *variable, const QString &key, const QString &fallback);
+    static QString password();
     static QString describe(const QSqlError &error);
 
     QSqlError m_error;

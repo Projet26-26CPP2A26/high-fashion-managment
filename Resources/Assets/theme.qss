@@ -118,3 +118,8 @@ QHeaderView::section:hover { color: #e2cf9f; }
 QToolTip { background: #eee2bf; color: #23292b; border: none; padding: 7px; }
 QDateEdit, QTimeEdit, QSpinBox { padding-right: 4px; }
 QDateEdit { min-width: 104px; }
+
+QFrame#sectionBar { background: #151517; border: none; border-bottom: 1px solid #2a2a2d; }
+QFrame#sectionBar QPushButton[nav="true"] { padding: 9px 16px; }
+QStackedWidget#content { background: #1b1b1d; }
+QPushButton[choice="true"]:checked { background: #3a3427; border: 1px solid #c9b27c; color: #f1e1b4; }

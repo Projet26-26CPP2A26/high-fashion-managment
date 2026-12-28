@@ -1,9 +1,9 @@
 ﻿param([switch]$Verifier, [switch]$Veilleur)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot
+$root = $PSScriptRoot
 $build = Join-Path $root 'build\Desktop_Qt_6_7_3_MinGW_64_bit_Debug'
-$exe = Join-Path $build 'debug\AureaEmployes.exe'
-$arduino = Join-Path $root 'Arduino'
+$exe = Join-Path $build 'debug\AUREA.exe'
+$arduino = Join-Path $root 'Employes\Arduino'
 $sketch = Join-Path $arduino 'pointage_badge'
 $hex = Join-Path $arduino 'build\pointage_badge.ino.hex'
 $sent = Join-Path $arduino 'build\televerse.txt'
@@ -18,7 +18,7 @@ function Show-Warning($text) {
 }
 
 function Get-Aurea {
-    Get-CimInstance Win32_Process -Filter "Name='AureaEmployes.exe'" -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process -Filter "Name='AUREA.exe'" -ErrorAction SilentlyContinue
 }
 
 function Get-OpenApp {
@@ -65,27 +65,10 @@ function Wait-Oracle {
 
 try {
     Write-Host '1/6  Configuration'
-    $settings = Join-Path $root '.qtcreator\AureaEmployes.pro.user'
-    if (Test-Path $settings) {
-        $user = Get-Content $settings -Raw -Encoding UTF8
-        foreach ($m in [regex]::Matches($user, '>(AUREA_[A-Z_]+)=([^<]*)<')) {
-            [Environment]::SetEnvironmentVariable($m.Groups[1].Value, [Net.WebUtility]::HtmlDecode($m.Groups[2].Value), 'Process')
-        }
+    if (-not (Test-Path (Join-Path $root 'oracle.local.ini')) -and -not $env:AUREA_ORACLE_PASSWORD) {
+        Show-Warning 'lancez CreateDatabase.bat pour créer la base INTEGRATION.'
     }
-    if (-not $env:AUREA_ORACLE_PASSWORD) { Show-Warning 'le mot de passe Oracle est absent de Qt Creator.' }
     $env:PATH = "$qt;$mingw;" + $env:PATH
-    $startup = [Environment]::GetFolderPath('Startup')
-    $link = Join-Path $startup 'AUREA veilleur.lnk'
-    if (-not (Test-Path $link)) {
-        $shell = New-Object -ComObject WScript.Shell
-        $short = $shell.CreateShortcut($link)
-        $short.TargetPath = Join-Path $root 'Run.bat'
-        $short.Arguments = '-Veilleur'
-        $short.WorkingDirectory = $root
-        $short.WindowStyle = 7
-        $short.Save()
-        Write-Host '     Veilleur de badges ajouté au démarrage de Windows.'
-    }
 
     Write-Host '2/6  Compilation AUREA'
     try {
@@ -98,7 +81,7 @@ try {
             New-Item -ItemType Directory -Force $build | Out-Null
             Push-Location $build
             try {
-                $pro = Join-Path $root 'AureaEmployes.pro'
+                $pro = Join-Path $root 'AUREA.pro'
                 if (-not (Test-Path 'Makefile') -or (Get-Item $pro).LastWriteTime -gt (Get-Item 'Makefile').LastWriteTime) {
                     & "$qt\qmake.exe" $pro -spec win32-g++ 'CONFIG+=debug' | Out-Null
                     if ($LASTEXITCODE) { throw 'qmake a échoué.' }
