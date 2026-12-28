@@ -293,6 +293,10 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     connect(watch, &QTimer::timeout, this, &AdminAssistant::scan);
     watch->start(60000);
     QTimer::singleShot(4000, this, &AdminAssistant::scan);
+    QTimer::singleShot(2500, this, [this] {
+        net->connectToHostEncrypted(QString::fromLatin1(Host));
+        context();
+    });
 
     host->installEventFilter(this);
     place();

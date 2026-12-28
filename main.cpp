@@ -373,9 +373,16 @@ int main(int argc, char *argv[])
                 stop(store.error());
                 continue;
             }
+            const bool online = !login->usedBadge();
+            if (online) {
+                BadgeService().online(employee.id(), true);
+            }
             const QString firstName = employee.name().section(' ', 0, 0);
             space = desk.get();
-            QObject::connect(desk.get(), &EmployeeDesk::closed, &loop, [&, firstName](bool again) {
+            QObject::connect(desk.get(), &EmployeeDesk::closed, &loop, [&, firstName, online, id = employee.id()](bool again) {
+                if (online) {
+                    BadgeService().online(id, false);
+                }
                 leave(again, QStringLiteral("À bientôt, ") + firstName,
                     QStringLiteral("Travail enregistré : ") + clockText(desk->workToday()));
             });

@@ -80,16 +80,6 @@ void AdminAssistant::ask(const QString &raw)
     if (chosen.isEmpty()) {
         config.insert("thinkingConfig", QJsonObject{{"thinkingLevel", "minimal"}});
     }
-    const QString system = QString::fromUtf8(Rules) + "\n\n<guide>\n" + QString::fromUtf8(Guide)
-        + "\n</guide>\n<donnees>\n" + dashboard() + "\n" + context() + "\nAlertes en cours : "
-        + (current.isEmpty() ? QStringLiteral("aucune") : current.join(" ; ")) + "\n</donnees>";
-    const QJsonObject body{{"system_instruction", QJsonObject{{"parts", QJsonArray{QJsonObject{{"text", system}}}}}},
-        {"contents", history}, {"tools", tools()}, {"generationConfig", config}};
-    QNetworkRequest request(QUrl(QStringLiteral("https://%1/v1beta/models/%2:streamGenerateContent?alt=sse")
-            .arg(QString::fromLatin1(Host), chosen.isEmpty() ? QStringLiteral("gemini-flash-lite-latest") : chosen)));
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    request.setRawHeader("x-goog-api-key", key);
-    request.setTransferTimeout(60000);
     busy = true;
     send->setText(QStringLiteral("Arrêter"));
     send->setProperty("primary", false);
@@ -99,9 +89,25 @@ void AdminAssistant::ask(const QString &raw)
     phase = 0;
     drawDots();
     dots->start(16);
-    reply = net->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::readyRead, this, &AdminAssistant::feed);
-    connect(reply, &QNetworkReply::finished, this, &AdminAssistant::ended);
+    QTimer::singleShot(30, this, [this, key, chosen, config] {
+        if (stopped) {
+            settle(QStringLiteral("Réponse interrompue."));
+            return;
+        }
+        const QString system = QString::fromUtf8(Rules) + "\n\n<guide>\n" + QString::fromUtf8(Guide)
+            + "\n</guide>\n<donnees>\n" + dashboard() + "\n" + context() + "\nAlertes en cours : "
+            + (current.isEmpty() ? QStringLiteral("aucune") : current.join(" ; ")) + "\n</donnees>";
+        const QJsonObject body{{"system_instruction", QJsonObject{{"parts", QJsonArray{QJsonObject{{"text", system}}}}}},
+            {"contents", history}, {"tools", tools()}, {"generationConfig", config}};
+        QNetworkRequest request(QUrl(QStringLiteral("https://%1/v1beta/models/%2:streamGenerateContent?alt=sse")
+                .arg(QString::fromLatin1(Host), chosen.isEmpty() ? QStringLiteral("gemini-flash-lite-latest") : chosen)));
+        request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        request.setRawHeader("x-goog-api-key", key);
+        request.setTransferTimeout(60000);
+        reply = net->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+        connect(reply, &QNetworkReply::readyRead, this, &AdminAssistant::feed);
+        connect(reply, &QNetworkReply::finished, this, &AdminAssistant::ended);
+    });
 }
 
 void AdminAssistant::feed()

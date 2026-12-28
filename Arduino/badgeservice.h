@@ -25,6 +25,7 @@ public:
     QString enter(const QString &uid);
     int employeeOf(const QString &uid);
     bool inside(int employeeId);
+    bool online(int employeeId, bool arrival);
     static QString admin();
     static void setAdmin(const QString &uid);
     bool assign(const QString &uid, int employeeId);

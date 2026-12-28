@@ -1508,7 +1508,7 @@
                         <number>1</number>
                       </property>
                       <property name="maximum">
-                        <number>80</number>
+                        <number>40</number>
                       </property>
                       <property name="value">
                         <number>8</number>

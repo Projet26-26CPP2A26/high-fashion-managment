@@ -3,6 +3,7 @@
 #include "icons.h"
 #include "pdfexport.h"
 #include "uihelpers.h"
+#include <QBuffer>
 
 using namespace UiHelpers;
 
@@ -25,8 +26,26 @@ QString EmployeeModule::employeesHtml() const
 
 QString EmployeeModule::statisticsHtml() const
 {
-    QString body = "<p>Effectif total : " + QString::number(employees.size())
-        + "</p><table width='100%' cellpadding='6' border='1'>" + headers({"Catégorie", "Groupe", "Effectif"});
+    const auto chart = [](const QLabel *label) {
+        const QPixmap image = label->pixmap();
+        if (image.isNull()) {
+            return QString();
+        }
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        const int width = int(image.width() / image.devicePixelRatio());
+        return QStringLiteral("<p><img width='%1' src='data:image/png;base64,%2'></p>")
+            .arg(width)
+            .arg(QString::fromLatin1(png.toBase64()));
+    };
+    QString body = "<p>Effectif total : " + QString::number(employees.size()) + " · " + ui->statStaffSub->text()
+        + "<br>Charge moyenne : " + ui->statLoadValue->text() + " · Heures du mois : " + ui->statHoursValue->text()
+        + " · Heures supplémentaires du mois : " + ui->statOvertimeValue->text() + "</p>";
+    body += "<h3>Effectif par spécialité</h3>" + chart(ui->employeeChart);
+    body += "<h3>Charge par employé</h3>" + chart(ui->loadChart);
+    body += "<table width='100%' cellpadding='6' border='1'>" + headers({"Catégorie", "Groupe", "Effectif"});
     for (int r = 0; r < ui->employeeStatsTable->rowCount(); ++r) {
         QStringList values;
         for (int c = 0; c < 3; ++c) {

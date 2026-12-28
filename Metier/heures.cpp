@@ -7,6 +7,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QShowEvent>
+#include <QTimeEdit>
 
 using namespace UiHelpers;
 
@@ -66,6 +67,10 @@ HoursView::HoursView(EmployeeRepository &repository, ActivityStore &store, QWidg
             refresh();
         });
     }
+    m_fix = new QPushButton(QStringLiteral("Corriger le départ"));
+    m_fix->setCursor(Qt::PointingHandCursor);
+    m_fix->setEnabled(false);
+    filters->addWidget(m_fix);
     auto *pdf = new QPushButton(QStringLiteral("Exporter PDF"));
     pdf->setCursor(Qt::PointingHandCursor);
     filters->addWidget(pdf);
@@ -104,6 +109,14 @@ HoursView::HoursView(EmployeeRepository &repository, ActivityStore &store, QWidg
     });
     connect(pdf, &QPushButton::clicked, this, [this] {
         exportPdf();
+    });
+    connect(m_fix, &QPushButton::clicked, this, [this] {
+        fixDeparture();
+    });
+    connect(m_daily, &QTableWidget::itemSelectionChanged, this, [this] {
+        const int row = m_daily->currentRow();
+        m_fix->setEnabled(!m_total && row >= 0 && row < m_rows.size()
+            && m_rows[row].state == QStringLiteral("À corriger"));
     });
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
@@ -146,7 +159,7 @@ QVector<HoursView::Line> HoursView::lines() const
     }
     const QString search = m_search->text().trimmed();
     QVector<Line> list;
-    for (Attendance a : m_repository.attendance()) {
+    for (Attendance a : m_repository.hours()) {
         if (!inPeriod(a.day()) || (!search.isEmpty() && !a.name().contains(search, Qt::CaseInsensitive))) {
             continue;
         }
@@ -207,6 +220,9 @@ QVector<HoursView::Line> HoursView::totals(const QVector<Line> &list) const
 void HoursView::refresh()
 {
     const QVector<Line> list = lines(), people = totals(list);
+    if (!m_total) {
+        m_rows = list;
+    }
     int minutes = 0, overtime = 0, pause = 0;
     for (const Line &line : list) {
         minutes += line.minutes;
@@ -283,5 +299,44 @@ void HoursView::exportPdf()
         DialogSkin::warn(this, "AUREA", error);
     } else {
         DialogSkin::info(this, "AUREA", QStringLiteral("PDF enregistré : ") + path);
+    }
+}
+
+void HoursView::fixDeparture()
+{
+    const int row = m_daily->currentRow();
+    if (m_total || row < 0 || row >= m_rows.size()) {
+        return;
+    }
+    const Line line = m_rows[row];
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Corriger le départ"));
+    QFormLayout form(&dialog);
+    QLabel who(line.name + QStringLiteral(" · ") + line.day.toString("dd/MM/yyyy") + QStringLiteral(" · arrivée ")
+        + line.arrival.toString("HH:mm"));
+    QTimeEdit departure(line.arrival.addSecs(8 * 3600 + line.pause * 60));
+    departure.setDisplayFormat("HH:mm");
+    departure.setMinimumTime(line.arrival.addSecs(60));
+    QLabel error;
+    error.setWordWrap(true);
+    error.setStyleSheet("color:#f0b9bb");
+    QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+    buttons.button(QDialogButtonBox::Save)->setText(QStringLiteral("Enregistrer"));
+    buttons.button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Annuler"));
+    form.addRow(&who);
+    form.addRow(QStringLiteral("Départ"), &departure);
+    form.addRow(&error);
+    form.addRow(&buttons);
+    connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(&buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        if (m_repository.correctDeparture(line.employeeId, line.day, departure.time())) {
+            dialog.accept();
+        } else {
+            error.setText(m_repository.error());
+        }
+    });
+    if (DialogSkin::run(dialog) == QDialog::Accepted) {
+        m_first = true;
+        refresh();
     }
 }

@@ -106,6 +106,14 @@ bool BadgeService::inside(int employeeId)
     return q.exec() && q.next() && q.value(0).toString() == "ARRIVEE";
 }
 
+bool BadgeService::online(int employeeId, bool arrival)
+{
+    if (!employeeId || inside(employeeId) == arrival) {
+        return true;
+    }
+    return insert(QStringLiteral("LIGNE"), employeeId, arrival ? "ARRIVEE" : "DEPART");
+}
+
 QString BadgeService::enter(const QString &text)
 {
     const QString uid = normalize(text);

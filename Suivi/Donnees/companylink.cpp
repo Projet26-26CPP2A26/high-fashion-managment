@@ -18,7 +18,7 @@ QTime minute(const QDateTime &t)
 }
 int hoursOf(int seconds)
 {
-    return std::clamp((seconds + 3599) / 3600, 1, 80);
+    return std::clamp((seconds + 3599) / 3600, 1, 40);
 }
 }
 

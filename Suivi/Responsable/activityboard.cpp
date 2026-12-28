@@ -437,7 +437,8 @@ void ActivityBoard::notify()
 {
     const QVector<ActivityEvent> events = m_store.events(QDate::currentDate());
     for (const ActivityEvent &e : events) {
-        if (!m_people.contains(e.who) || !e.text.startsWith(QStringLiteral("Dépôt"))) {
+        if (!m_people.contains(e.who)
+            || (!e.text.startsWith(QStringLiteral("Dépôt")) && e.text != QStringLiteral("Demande une nouvelle tâche"))) {
             continue;
         }
         const QString latest = e.at.toString(Qt::ISODate) + e.who + e.text;

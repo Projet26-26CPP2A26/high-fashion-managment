@@ -36,7 +36,7 @@ int EmployeeRepository::assignedLoad(int employeeId) const
 QVector<EmployeeCandidate> EmployeeRepository::rank(const QString &specialty, int hours)
 {
     QVector<EmployeeCandidate> list;
-    if (hours < 1 || hours > 80) {
+    if (hours < 1 || hours > 40) {
         return list;
     }
     const int extra = taskLoad(hours);
@@ -61,8 +61,8 @@ QVector<EmployeeCandidate> EmployeeRepository::rank(const QString &specialty, in
 bool EmployeeRepository::assign(int employeeId, const QString &title, const QString &specialty, int hours)
 {
     lastError.clear();
-    if (title.trimmed().isEmpty() || specialty.trimmed().isEmpty() || title.size() > 200 || hours < 1 || hours > 80) {
-        return fail("Renseignez une tâche, une spécialité et une durée de 1 à 80 h.");
+    if (title.trimmed().isEmpty() || specialty.trimmed().isEmpty() || title.size() > 200 || hours < 1 || hours > 40) {
+        return fail("Renseignez une tâche, une spécialité et une durée de 1 à 40 h (une semaine).");
     }
     const Employee e = findEmployee(employeeId);
     if (e.id() == 0 || !e.available()) {

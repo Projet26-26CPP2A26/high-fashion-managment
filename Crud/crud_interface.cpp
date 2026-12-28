@@ -8,6 +8,7 @@ using namespace UiHelpers;
 
 void EmployeeModule::refreshEmployees()
 {
+    const int previous = selectedId(ui->employeesTable);
     filtered.clear();
     const QString search = ui->employeeSearch->text().trimmed();
     for (const auto &e : employees) {
@@ -60,6 +61,11 @@ void EmployeeModule::refreshEmployees()
     ui->editEmployeeButton->setEnabled(false);
     ui->deleteEmployeeButton->setEnabled(false);
     ui->employeesPdfButton->setEnabled(!filtered.isEmpty());
+    for (int i = 0; i < filtered.size(); ++i) {
+        if (filtered[i].id() == previous) {
+            ui->employeesTable->selectRow(i);
+        }
+    }
 }
 
 void EmployeeModule::editEmployee(int id)
@@ -81,9 +87,11 @@ void EmployeeModule::editEmployee(int id)
     email.setMaxLength(180);
     QComboBox position, specialty, available;
     position.setEditable(true);
-    specialty.setEditable(true);
     position.addItems(EmployeeRepository::positions());
     specialty.addItems(EmployeeRepository::specialties());
+    if (id && specialty.findText(e.specialty()) < 0) {
+        specialty.addItem(e.specialty());
+    }
     available.addItems({"Disponible", "Indisponible"});
     if (id) {
         position.setCurrentText(e.position());

@@ -213,7 +213,7 @@ void EmployeeModule::refresh()
         ui->employeeStatus->setText(repo.error());
         return;
     }
-    pointages = repo.attendance();
+    pointages = repo.hours();
     if (!repo.error().isEmpty()) {
         ui->employeeStatus->setText(repo.error());
         return;

@@ -38,6 +38,10 @@ QString EmployeeRepository::validate(const Employee &e)
     if (e.name().trimmed().isEmpty() || e.position().trimmed().isEmpty() || e.specialty().trimmed().isEmpty()) {
         return "Le nom, le poste et la spécialité sont obligatoires.";
     }
+    static const QRegularExpression namePattern("^\\p{L}[\\p{L} .'’-]*$");
+    if (!namePattern.match(e.name().trimmed()).hasMatch()) {
+        return "Le nom ne doit contenir que des lettres, des espaces, des tirets ou des apostrophes.";
+    }
     if (e.name().size() > 120 || e.email().size() > 180 || e.position().size() > 100 || e.specialty().size() > 100) {
         return "Un champ dépasse sa longueur maximale.";
     }
@@ -60,7 +64,11 @@ bool EmployeeRepository::emailUsed(const QString &email, int exceptId)
     query.prepare("SELECT COUNT(*) FROM employees WHERE UPPER(email) = UPPER(?) AND id <> ?");
     query.addBindValue(email);
     query.addBindValue(exceptId);
-    return query.exec() && query.next() && query.value(0).toInt() > 0;
+    if (!query.exec() || !query.next()) {
+        lastError = "Impossible de vérifier l'adresse e-mail : " + query.lastError().text();
+        return true;
+    }
+    return query.value(0).toInt() > 0;
 }
 
 QVector<Employee> EmployeeRepository::loadEmployees()
@@ -108,7 +116,7 @@ bool EmployeeRepository::addEmployee(Employee &employee)
         return fail(problem);
     }
     if (emailUsed(employee.email().trimmed(), 0)) {
-        return fail("Cette adresse e-mail est déjà utilisée.");
+        return fail(lastError.isEmpty() ? "Cette adresse e-mail est déjà utilisée." : lastError);
     }
 
     employee.setId(OracleConnection::nextId("employees"));
@@ -137,7 +145,7 @@ bool EmployeeRepository::updateEmployee(const Employee &employee)
         return fail(problem);
     }
     if (emailUsed(employee.email().trimmed(), employee.id())) {
-        return fail("Cette adresse e-mail est déjà utilisée.");
+        return fail(lastError.isEmpty() ? "Cette adresse e-mail est déjà utilisée." : lastError);
     }
     if (employee.baseLoad() + assignedLoad(employee.id()) > 100) {
         return fail("Cette charge initiale provoquerait une surcharge avec les tâches en cours.");

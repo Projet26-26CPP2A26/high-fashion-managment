@@ -33,6 +33,7 @@ const unsigned long PORTE_MAX = 8000;
 const unsigned long PORTE_SANS_CAPTEUR = 3000;
 const int SEUIL_PROCHE = 70;
 const int SEUIL_LOIN = 90;
+const unsigned long FENETRE_SCAN = 10000;
 
 class Note {
 public:
@@ -103,6 +104,8 @@ bool proche = false;
 byte compteProche = 0;
 byte compteLoin = 0;
 unsigned long prochaineMesure = 0;
+unsigned long dernierProche = 0;
+bool vuProche = false;
 unsigned long prochainControle = 0;
 unsigned long prochaineRelance = 30000;
 
@@ -295,7 +298,9 @@ void mesurer()
     const int distance = duree == 0 ? 999 : int(duree / 58);
     if (distance < SEUIL_PROCHE) {
         compteLoin = 0;
-        if (!proche && ++compteProche >= 2) {
+        dernierProche = millis();
+        vuProche = true;
+        if (!proche && ++compteProche >= 1) {
             changerPresence(true);
         }
     } else if (distance > SEUIL_LOIN) {
@@ -551,7 +556,7 @@ void lireBadge()
         return;
     }
 #if CAPTEUR
-    if (mode == MODE_NORMAL && !proche) {
+    if (mode == MODE_NORMAL && !proche && !(vuProche && millis() - dernierProche < FENETRE_SCAN)) {
         return;
     }
 #endif

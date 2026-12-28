@@ -257,10 +257,10 @@ QString AdminAssistant::taskAction(const QJsonObject &args, Employee who)
     if (minutes <= 0) {
         return QStringLiteral("Indiquez la durée de « %1 ».").arg(title);
     }
-    if (minutes > 80 * 60) {
-        return QStringLiteral("Durée trop longue : 80 h au maximum.");
+    if (minutes > 40 * 60) {
+        return QStringLiteral("Durée trop longue : 40 h au maximum.");
     }
-    const int hours = std::clamp((minutes + 59) / 60, 1, 80);
+    const int hours = std::clamp((minutes + 59) / 60, 1, 40);
     QString why;
     if (!who.id()) {
         for (const EmployeeCandidate &c : people.rank(specialty, hours)) {
@@ -333,7 +333,7 @@ QString AdminAssistant::bulkAction(const QJsonObject &args)
         const int load = e.load() + pendingLoad.value(e.id());
         bool placed = false;
         for (const TaskModel &m : TaskCatalog::forSpecialty(e.specialty())) {
-            const int extra = EmployeeRepository::taskLoad(std::clamp((m.minutes + 59) / 60, 1, 80));
+            const int extra = EmployeeRepository::taskLoad(std::clamp((m.minutes + 59) / 60, 1, 40));
             if (load + extra > 100) {
                 continue;
             }

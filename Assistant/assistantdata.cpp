@@ -47,7 +47,7 @@ QString AdminAssistant::database()
 QString AdminAssistant::context()
 {
     const QDateTime now = QDateTime::currentDateTime();
-    if (snapshotAt.isValid() && snapshotAt.secsTo(now) < 20) {
+    if (snapshotAt.isValid() && snapshotAt.secsTo(now) < 60) {
         return snapshot;
     }
     const QLocale locale;
@@ -242,6 +242,16 @@ QVector<QStringList> AdminAssistant::issues()
     }
     for (const WorkSession &s : store.sessions(today)) {
         const QString who = names.value(s.name, s.name);
+        bool waiting = store.countEvents(s.name, QStringLiteral("Demande une nouvelle tâche"), today) > 0;
+        for (const WorkTask &t : store.tasks(s.name)) {
+            if (t.state == WorkTask::Todo || t.state == WorkTask::Current || t.state == WorkTask::Rework) {
+                waiting = false;
+            }
+        }
+        if (waiting) {
+            out.append({"ask:" + s.name + day, QStringLiteral("**%1** demande une nouvelle tâche").arg(who),
+                QStringLiteral("Affecte une tâche à %1").arg(who)});
+        }
         if (!s.ended() && s.work >= WorkRules::Day) {
             out.append({"over:" + s.name + day, QStringLiteral("**%1** dépasse **8 h** de travail").arg(who),
                 QStringLiteral("Quelles sont les heures de %1 aujourd'hui ?").arg(who)});
