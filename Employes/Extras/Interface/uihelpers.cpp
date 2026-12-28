@@ -38,12 +38,12 @@ void setupTable(QTableWidget *t, const QList<int> &widths)
 
 QColor statusColor(const QString &text)
 {
-    if (text == QLatin1String("Disponible") || text == QLatin1String("Terminée") || text == QLatin1String("Terminé")
+    if (text == QLatin1String("Disponible") || text == QStringLiteral("Terminée") || text == QStringLiteral("Terminé")
         || text == QLatin1String("Suffisante")) {
         return QColor("#7fc08a");
     }
     if (text == QLatin1String("Indisponible") || text == QLatin1String("Insuffisante")
-        || text == QLatin1String("À corriger")) {
+        || text == QStringLiteral("À corriger")) {
         return QColor("#e08f8f");
     }
     if (text == QLatin1String("En cours")) {

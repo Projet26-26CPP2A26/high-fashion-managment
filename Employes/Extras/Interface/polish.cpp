@@ -16,7 +16,8 @@ namespace {
 QColor pillColor(const QString &t)
 {
     if (t == QStringLiteral("Arrivée") || t == QStringLiteral("Présent") || t == QStringLiteral("Disponible")
-        || t == QStringLiteral("Suffisante") || t == QStringLiteral("Terminée") || t == QStringLiteral("Terminé")) {
+        || t == QStringLiteral("Suffisante") || t == QStringLiteral("Terminée") || t == QStringLiteral("Terminé")
+        || t == QStringLiteral("Livrée")) {
         return QColor("#7fc08a");
     }
     if (t == QStringLiteral("Refusé") || t == QStringLiteral("Indisponible") || t == QStringLiteral("Insuffisante")
@@ -76,7 +77,9 @@ public:
                 || header == QStringLiteral("Tâche");
             const bool extra = (header == QStringLiteral("Heures sup.")) && !text.startsWith(QStringLiteral("0 h 00"))
                 && !text.startsWith(QStringLiteral("00:00:00")) && text != QStringLiteral("—");
-            p->setPen(QColor(extra ? "#e3a06d" : strong ? "#f1e6c8" : "#d3cfc5"));
+            const QVariant tone = index.data(Qt::ForegroundRole);
+            p->setPen(tone.isValid() ? tone.value<QBrush>().color()
+                                     : QColor(extra ? "#e3a06d" : strong ? "#f1e6c8" : "#d3cfc5"));
             p->drawText(
                 r, Qt::AlignVCenter | Qt::AlignLeft, p->fontMetrics().elidedText(text, Qt::ElideRight, r.width()));
         }

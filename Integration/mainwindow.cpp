@@ -6,6 +6,7 @@
 #include "dialogskin.h"
 #include "employeespage.h"
 #include "icons.h"
+#include "orderspage.h"
 #include "sectionbar.h"
 #include <QButtonGroup>
 #include <QCloseEvent>
@@ -62,6 +63,9 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     });
     addModule(QStringLiteral("Gestion des clients"), Icons::Star, [] {
         return new ClientsPage;
+    });
+    addModule(QStringLiteral("Gestion des commandes"), Icons::Document, [] {
+        return new OrdersPage;
     });
 
     QVector<QPushButton *> buttons;

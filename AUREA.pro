@@ -5,13 +5,14 @@ TARGET = AUREA
 QMAKE_CXXFLAGS_DEBUG += -O1
 win32: LIBS += -luser32 -ldwmapi -lole32 -luuid
 
-MODULES = Integration Database Employes Clients
+MODULES = Integration Database Employes Clients Commandes
 
 INCLUDEPATH += Integration Database
 INCLUDEPATH += Employes/Assistant Employes/Crud Employes/Metier Employes/Arduino Employes/Animations
 INCLUDEPATH += Employes/Suivi/Donnees Employes/Suivi/Employe Employes/Suivi/Responsable
 INCLUDEPATH += Employes/Extras/Interface Employes/Extras/Outils
 INCLUDEPATH += Clients/Crud
+INCLUDEPATH += Commandes/Crud Commandes/Metier
 
 SOURCES += main.cpp
 for(module, MODULES) {
