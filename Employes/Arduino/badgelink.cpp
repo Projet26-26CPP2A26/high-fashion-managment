@@ -102,6 +102,22 @@ void BadgeLink::startAuto()
     m_auto->start(300);
 }
 
+bool BadgeLink::pause(bool paused)
+{
+    if (!m_auto) {
+        return true;
+    }
+    if (!paused) {
+        m_auto->start(300);
+        return true;
+    }
+    if (m_state == On && m_hello) {
+        return false;
+    }
+    disconnectLink();
+    return true;
+}
+
 void BadgeLink::sendWhenReady(const QString &line)
 {
     const qint64 waited = QDateTime::currentMSecsSinceEpoch() - m_onAt;

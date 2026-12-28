@@ -33,6 +33,7 @@ public:
     void connectWokwi();
     void disconnectLink();
     void startAuto();
+    bool pause(bool paused);
     void send(const QString &line);
     static QString arduinoPort();
     void sendWhenReady(const QString &line);
