@@ -15,5 +15,15 @@
     <file alias="assets/fonts/Inter.ttf">Assets/fonts/Inter.ttf</file>
     <file alias="assets/fonts/CormorantGaramond.ttf">Assets/fonts/CormorantGaramond.ttf</file>
     <file alias="assets/fonts/CormorantGaramond-Italic.ttf">Assets/fonts/CormorantGaramond-Italic.ttf</file>
+    <file alias="assets/icons/autre.png">Assets/icons/autre.png</file>
+    <file alias="assets/icons/bouton.png">Assets/icons/bouton.png</file>
+    <file alias="assets/icons/dentelle.png">Assets/icons/dentelle.png</file>
+    <file alias="assets/icons/doublure.png">Assets/icons/doublure.png</file>
+    <file alias="assets/icons/fermeture.png">Assets/icons/fermeture.png</file>
+    <file alias="assets/icons/fil.png">Assets/icons/fil.png</file>
+    <file alias="assets/icons/ruban.png">Assets/icons/ruban.png</file>
+    <file alias="assets/icons/tissu.png">Assets/icons/tissu.png</file>
+    <file alias="assets/sounds/alerte.wav">Assets/sounds/alerte.wav</file>
+    <file alias="assets/sounds/valide.wav">Assets/sounds/valide.wav</file>
   </qresource>
 </RCC>
