@@ -43,7 +43,8 @@ ProductionPage::ProductionPage(QWidget *parent)
     });
     connect(dashboard, &DashboardPage::trackingClicked, this, [this] { openSection(3); });
     if (!store.init())
-        DialogSkin::warn(this, "Base de données", store.error());
+        DialogSkin::warn(this, "AUREA", store.error());
+    suivre({"production", "employes", "commandes"}, [this] { reload(); });
 }
 
 void ProductionPage::openSection(int index)

@@ -58,7 +58,7 @@ QByteArray MaterialsPage::arduinoAnswer(const QString &message)
     const int id = match.captured(consult ? 2 : 4).toInt();
     Material m = repo.findMaterial(id);
     if (!repo.error().isEmpty())
-        return "Erreur Oracle||2\n";
+        return "Serveur absent||2\n";
     if (!m.id())
         return "ID introuvable|" + line("ID " + QString::number(id)) + "|2\n";
     if (!consult) {

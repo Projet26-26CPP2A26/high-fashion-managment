@@ -8,9 +8,8 @@ $sketch = Join-Path $arduino 'pointage_badge'
 $hex = Join-Path $arduino 'build\pointage_badge.ino.hex'
 $sent = Join-Path $arduino 'build\televerse.txt'
 $cli = Join-Path $env:USERPROFILE 'arduino-cli\arduino-cli.exe'
-$qt = 'C:\Qt\6.7.3\mingw_64\bin'
-$mingw = 'C:\Qt\Tools\mingw1120_64\bin'
 $warnings = 0
+. (Join-Path $root 'Outils\qt.ps1')
 
 function Show-Warning($text) {
     $script:warnings++
@@ -42,35 +41,17 @@ function Get-ArduinoPort {
     return $null
 }
 
-function Wait-Oracle {
-    $limit = (Get-Date).AddMinutes(3)
-    $lsnr = Get-Command lsnrctl -ErrorAction SilentlyContinue
-    while ((Get-Date) -lt $limit) {
-        $open = $false
-        try {
-            $tcp = New-Object Net.Sockets.TcpClient
-            $tcp.Connect('127.0.0.1', 1521)
-            $open = $tcp.Connected
-            $tcp.Close()
-        } catch {}
-        if ($open) {
-            if (-not $lsnr) { Start-Sleep 10; return $true }
-            $status = (& $lsnr.Source status 2>$null) -join "`n"
-            if ($status -match 'Service "XE[^"]*"[^\n]*\n[^\n]*READY') { return $true }
-        }
-        Start-Sleep 3
-    }
-    return $false
-}
-
 try {
-    Write-Host '1/6  Configuration'
-    if (-not (Test-Path (Join-Path $root 'oracle.local.ini')) -and -not $env:AUREA_ORACLE_PASSWORD) {
-        Show-Warning 'lancez CreateDatabase.bat pour créer la base INTEGRATION.'
+    Write-Host '1/5  Configuration'
+    if (-not (Test-Path (Join-Path $root 'aurea.client.ini'))) {
+        throw 'aurea.client.ini est absent. Lancez Server.bat sur le PC serveur, puis copiez ici le fichier aurea.client.ini.'
     }
+    $tools = Find-Qt
+    $qt = $tools.Kit
+    $mingw = $tools.Mingw
     $env:PATH = "$qt;$mingw;" + $env:PATH
 
-    Write-Host '2/6  Compilation AUREA'
+    Write-Host '2/5  Compilation AUREA'
     try {
         $sources = Get-ChildItem $root -Recurse -File -Include *.cpp, *.h, *.ui, *.pro, *.qrc, *.qss |
             Where-Object { $_.FullName -notlike "$root\build*" }
@@ -78,33 +59,14 @@ try {
         if (-not (Test-Path $exe) -or $newest -gt (Get-Item $exe).LastWriteTime) {
             if ((Get-OpenApp).Count) { throw 'fermez AUREA pour recompiler.' }
             Stop-Watcher
-            New-Item -ItemType Directory -Force $build | Out-Null
-            Push-Location $build
-            try {
-                $pro = Join-Path $root 'AUREA.pro'
-                if (-not (Test-Path 'Makefile') -or (Get-Item $pro).LastWriteTime -gt (Get-Item 'Makefile').LastWriteTime) {
-                    & "$qt\qmake.exe" $pro -spec win32-g++ 'CONFIG+=debug' | Out-Null
-                    if ($LASTEXITCODE) { throw 'qmake a échoué.' }
-                }
-                & "$mingw\mingw32-make.exe" -f Makefile.Debug -j8 2>&1 | Where-Object { $_ -match 'error' } | ForEach-Object { Write-Host "     $_" }
-                if ($LASTEXITCODE) { throw 'la compilation a échoué.' }
-                (Get-Item $exe).LastWriteTime = Get-Date
-            } finally { Pop-Location }
+            Build-Project (Join-Path $root 'AUREA.pro') $build @('CONFIG+=debug') 'debug'
+            (Get-Item $exe).LastWriteTime = Get-Date
             Write-Host '     Programme recompilé.'
         }
     } catch { Show-Warning $_.Exception.Message }
     if (-not (Test-Path $exe)) { throw 'AUREA n''est pas compilé : ouvrez le projet une fois dans Qt Creator.' }
 
-    Write-Host '3/6  Oracle'
-    $stopped = @('OracleXETNSListener', 'OracleServiceXE' | Where-Object { (Get-Service $_).Status -ne 'Running' -or (Get-Service $_).StartType -ne 'Automatic' })
-    if ($stopped.Count) {
-        $commands = ($stopped | ForEach-Object { "Set-Service $_ -StartupType Automatic; Start-Service $_" }) -join '; '
-        Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "-NoProfile -Command $commands"
-        foreach ($s in $stopped) { (Get-Service $s).WaitForStatus('Running', '00:01:30') }
-    }
-    if (-not (Wait-Oracle)) { Show-Warning 'Oracle met du temps à démarrer, AUREA réessaiera.' }
-
-    Write-Host '4/6  Arduino'
+    Write-Host '3/5  Arduino'
     $port = Get-ArduinoPort
     try {
         $ino = Join-Path $sketch 'pointage_badge.ino'
@@ -114,7 +76,7 @@ try {
             if ($LASTEXITCODE) { throw 'la compilation Arduino a échoué.' }
         }
         if (-not $port) {
-            Write-Host '     Carte non branchée : le badge virtuel reste disponible.'
+            Write-Host '     Carte non branchée : connexion par mot de passe.'
         } elseif (-not (Test-Path $sent) -or (Get-Item $hex).LastWriteTime -gt (Get-Item $sent).LastWriteTime) {
             if ((Get-OpenApp).Count) { throw 'fermez AUREA pour téléverser le nouveau programme Arduino.' }
             Stop-Watcher
@@ -127,7 +89,7 @@ try {
         }
     } catch { Show-Warning $_.Exception.Message }
 
-    Write-Host '5/6  Wokwi'
+    Write-Host '4/5  Wokwi'
     if ($port) {
         Remove-Item Env:AUREA_WOKWI -ErrorAction SilentlyContinue
         Write-Host '     Inutile : la vraie carte est branchée.'
@@ -135,13 +97,13 @@ try {
         try {
             $code = (Get-Command code.cmd -ErrorAction SilentlyContinue | Select-Object -First 1).Source
             if (-not $code) { $code = Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\bin\code.cmd' }
-            if (-not (Test-Path $code)) { throw 'VS Code est introuvable, le badge virtuel reste disponible.' }
+            if (-not (Test-Path $code)) { throw 'VS Code est introuvable, pas de lecteur simulé.' }
             $env:AUREA_WOKWI = '1'
             if (-not $Verifier) { & $code $arduino }
         } catch { Show-Warning $_.Exception.Message }
     }
 
-    Write-Host '6/6  AUREA'
+    Write-Host '5/5  AUREA'
     if ($Verifier) {
         Write-Host '     Vérification seulement.'
     } elseif ($Veilleur) {

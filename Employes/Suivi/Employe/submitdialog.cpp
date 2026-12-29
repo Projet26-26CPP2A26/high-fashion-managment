@@ -1,14 +1,11 @@
 #include "submitdialog.h"
 #include "UiAnimations.h"
-#include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QStandardPaths>
 #include <QVBoxLayout>
 
 bool SubmitDialog::allowed(const QString &path)
@@ -19,7 +16,6 @@ bool SubmitDialog::allowed(const QString &path)
 
 SubmitDialog::SubmitDialog(const WorkTask &task, QWidget *parent)
     : QDialog(parent)
-    , m_task(task.id)
 {
     setWindowTitle(QStringLiteral("Déposer la tâche"));
     setMinimumWidth(560);
@@ -85,14 +81,6 @@ void SubmitDialog::attach()
         Fx::shake(this);
         return;
     }
-    const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/depots";
-    QDir().mkpath(folder);
-    const QString target =
-        folder + QStringLiteral("/%1_%2_%3").arg(m_task).arg(QDateTime::currentSecsSinceEpoch()).arg(info.fileName());
-    if (!QFile::copy(source, target)) {
-        m_info->setText(QStringLiteral("Copie impossible."));
-        return;
-    }
-    m_file = target;
+    m_file = source;
     m_info->setText(QStringLiteral("Joint : ") + info.fileName());
 }

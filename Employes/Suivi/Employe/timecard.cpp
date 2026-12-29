@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "timecard.h"
 #include "UiAnimations.h"
 #include "activitystore.h"
@@ -126,7 +127,7 @@ void TimeCard::paintEvent(QPaintEvent *)
             work.note = m_paused
                 ? QStringLiteral("chronomètre en pause")
                 : QStringLiteral("fin prévue à %1")
-                      .arg(QDateTime::currentDateTime().addSecs(workLeft + std::max(0, pauseLeft)).toString("HH:mm"));
+                      .arg(Horloge::maintenant().addSecs(workLeft + std::max(0, pauseLeft)).toString("HH:mm"));
         }
         pause = {over ? QStringLiteral("Pause dépassée") : QStringLiteral("Pause restante"),
             clockText(std::abs(pauseLeft)),

@@ -2,7 +2,10 @@
 #include "icons.h"
 #include <QList>
 #include <QString>
+#include <QStringList>
+#include <QTimer>
 #include <QWidget>
+#include <functional>
 
 class Section {
 public:
@@ -59,8 +62,21 @@ signals:
 
 protected:
     void announce(int index);
+    // Relance « recharger » dès que le serveur annonce un changement sur l'un de ces sujets.
+    void suivre(const QStringList &sujets, const std::function<void()> &recharger);
+    void showEvent(QShowEvent *event) override;
 
 private:
     QList<Section> m_sections;
     int m_current = 0;
+
+    class Abonnement {
+    public:
+        QStringList sujets;
+        std::function<void()> recharger;
+        bool aFaire = false;
+    };
+    void recharger();
+    QList<Abonnement> m_suivis;
+    QTimer m_attente;
 };

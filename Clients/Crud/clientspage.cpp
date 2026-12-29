@@ -5,6 +5,7 @@
 #include "client.h"
 #include "dialogskin.h"
 #include "evolutiondialog.h"
+#include "horloge.h"
 #include "mesuredialog.h"
 #include "polish.h"
 #include "pdfexport.h"
@@ -84,10 +85,17 @@ ClientsPage::ClientsPage(QWidget *parent)
     connect(ui->lineSearch, &QLineEdit::textChanged, this, &ClientsPage::refreshClients);
     connect(ui->comboFiltre, &QComboBox::currentIndexChanged, this, &ClientsPage::refreshClients);
     connect(ui->comboTri, &QComboBox::currentIndexChanged, this, &ClientsPage::refreshClients);
-    connect(ui->comboClientMes, &QComboBox::currentIndexChanged, this, &ClientsPage::refreshMesures);
+    connect(ui->comboClientMes, &QComboBox::currentIndexChanged, this, [this] { refreshMesures(); });
     connect(ui->tableClients, &QTableWidget::cellDoubleClicked, this, &ClientsPage::on_btnModifier_clicked);
     TablePolish::apply(this);
     showPage(0);
+    suivre({"clients", "commandes"}, [this] {
+        refreshClients();
+        refreshMesures(true);
+        refreshFidelite();
+        if (current() == 4)
+            buildCharts();
+    });
 }
 
 ClientsPage::~ClientsPage()
@@ -204,6 +212,7 @@ void ClientsPage::refreshClients()
                                                  qMax(0, ui->comboTri->currentIndex()));
 
     QTableWidget *t = ui->tableClients;
+    const int garde = currentId(t);
     t->setRowCount(0);
     for (const Client &c : liste) {
         const int r = t->rowCount();
@@ -213,6 +222,8 @@ void ClientsPage::refreshClients()
                   fr(c.getNaissance()), c.getMensuration(), c.getCategorie(), QString::number(c.getScore()) });
         if (c.getCategorie() == "VIP")
             t->item(r, 6)->setForeground(Gold);
+        if (c.getID() == garde)
+            t->selectRow(r);
     }
     ui->lblCount->setText(QString("%1 client(s) affiché(s)").arg(t->rowCount()));
 
@@ -249,6 +260,7 @@ bool ClientsPage::startEdit(int id)
     }
 
     m_editId = id;
+    m_editVersion = c.getVersion();
     ui->lblFormTitle->setText("Modifier le client");
     ui->labelId->setText(QString::number(id));
     ui->leNom->setText(c.getNom());
@@ -291,6 +303,7 @@ void ClientsPage::on_btnEnregistrer_clicked()
              ui->deNaissance->date().toString(Qt::ISODate),
              ui->leMensuration->text().trimmed(),
              ui->comboCategorie->currentText());
+    c.setVersion(m_editVersion);
 
     QString erreur;
     if (!c.valider(erreur)) {
@@ -300,7 +313,7 @@ void ClientsPage::on_btnEnregistrer_clicked()
 
     const bool ok = (m_editId < 0) ? c.ajouter() : c.modifier();
     if (!ok) {
-        DialogSkin::warn(this, "Erreur base de données", Client::derniereErreur());
+        DialogSkin::warn(this, "Erreur", Client::derniereErreur());
         return;
     }
 
@@ -321,7 +334,7 @@ void ClientsPage::on_btnSupprimer_clicked()
         return;
 
     if (!Client::supprimer(id)) {
-        DialogSkin::warn(this, "Erreur base de données", Client::derniereErreur());
+        DialogSkin::warn(this, "Erreur", Client::derniereErreur());
         return;
     }
     refreshClients();
@@ -347,7 +360,7 @@ void ClientsPage::on_btnExportPdf_clicked()
     if (path.isEmpty()) return;
 
     QString html = "<h1 style='color:#8a6d2b;'>AUREA — Liste des clients</h1>"
-                   "<p>Édité le " + QDate::currentDate().toString("dd/MM/yyyy") + "</p>"
+                   "<p>Édité le " + Horloge::aujourdhui().toString("dd/MM/yyyy") + "</p>"
                    "<table border='1' cellspacing='0' cellpadding='5' width='100%'><tr style='background:#e8d5a0;'>";
     QTableWidget *t = ui->tableClients;
     for (int c = 0; c < t->columnCount(); ++c)
@@ -369,13 +382,14 @@ void ClientsPage::on_btnExportPdf_clicked()
     Fx::toast(this, "PDF exporté avec succès.");
 }
 
-void ClientsPage::refreshMesures()
+void ClientsPage::refreshMesures(bool garderSaisie)
 {
     const int id = ui->comboClientMes->currentData().toInt();
     QTableWidget *t = ui->tableMesures;
+    const int garde = currentId(t);
     t->setRowCount(0);
 
-    bool first = true;
+    bool first = !garderSaisie;
     for (const Client::Mesure &m : Client::mesures(id)) {
         const int r = t->rowCount();
         t->insertRow(r);
@@ -383,6 +397,8 @@ void ClientsPage::refreshMesures()
         for (double val : m.valeurs())
             v << cm(val);
         fillRow(t, r, m.id, v);
+        if (m.id == garde)
+            t->selectRow(r);
         if (first) {
             ui->sbPoitrine->setValue(m.poitrine);
             ui->sbTaille->setValue(m.taille);

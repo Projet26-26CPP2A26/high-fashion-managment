@@ -78,8 +78,8 @@ const char *const Guide =
     "statut avec les noms ; « présents » = Connectés. Utilise les listes « Par statut » telles quelles, sans en déduire d'autres.\n"
     "Base Oracle : EMPLOYEES (id, name, email, position, specialty, hired, available, base_load) ; EMPLOYEE_BADGES "
     "(uid_badge, employee_id) ; BADGE_SCANS (id, uid_badge, employee_id, sens ARRIVEE/DEPART/REFUSE, date_scan) ; "
-    "séquences seq_employees et seq_badge_scans. SQLite local : sessions de travail, tâches, revues, passages, journal "
-    "et réglages. Journée de travail 8 h, pause 1 h.";
+    "séquences seq_employees et seq_badge_scans. Même base, par le serveur AUREA : séances de travail, tâches, revues, passages, "
+    "journal, demandes et notifications. Journée de travail 8 h, pause 1 h.";
 
 const QString Welcome = QStringLiteral(
     "Bonjour. Je connais **AUREA** et sa base de données : équipe, affectations, pointage, badges, heures et revues. "

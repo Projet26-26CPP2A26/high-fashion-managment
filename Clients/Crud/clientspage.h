@@ -50,7 +50,7 @@ private:
     void setupCombos();
     void reloadClientCombos();
     void refreshClients();
-    void refreshMesures();
+    void refreshMesures(bool garderSaisie = false);
     void refreshFidelite();
     void buildCharts();
     void showPage(int index);
@@ -61,5 +61,5 @@ private:
 
     Ui::ClientsPage *ui;
     Arduino m_arduino;
-    int m_editId = -1;
+    int m_editId = -1, m_editVersion = 0;
 };

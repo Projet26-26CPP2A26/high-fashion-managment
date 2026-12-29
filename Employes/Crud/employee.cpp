@@ -1,4 +1,5 @@
 #include "employee.h"
+#include "horloge.h"
 #include <algorithm>
 
 Employee::Employee()
@@ -46,6 +47,11 @@ int Employee::load() const
     return m_load;
 }
 
+int Employee::version() const
+{
+    return m_version;
+}
+
 QString Employee::reference() const
 {
     return QString("EMP-%1").arg(m_id, 3, 10, QChar('0'));
@@ -88,6 +94,11 @@ void Employee::setLoad(int value)
     m_load = value;
 }
 
+void Employee::setVersion(int value)
+{
+    m_version = value;
+}
+
 Attendance::Attendance()
     : m_id(0)
     , m_employeeId(0)
@@ -127,7 +138,7 @@ int Attendance::pause() const
 int Attendance::minutes(const QTime &now) const
 {
     QTime end = m_departure;
-    if (!end.isValid() && m_day == QDate::currentDate()) {
+    if (!end.isValid() && m_day == Horloge::aujourdhui()) {
         end = now;
     }
     if (!end.isValid()) {

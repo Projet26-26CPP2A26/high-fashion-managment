@@ -65,6 +65,7 @@ MaterialsPage::MaterialsPage(QWidget *parent)
     ui->alertIntroLayout->addWidget(orderGuide);
     refresh();
     showPage(0);
+    suivre({"matieres"}, [this] { refresh(); });
 }
 
 MaterialsPage::~MaterialsPage()

@@ -4,8 +4,6 @@
 #include <QString>
 #include <QStringList>
 
-class QSqlQuery;
-
 class Client
 {
 public:
@@ -60,6 +58,7 @@ public:
     QString getMensuration() const   { return mensuration; }
     QString getCategorie() const     { return categorie; }
     int getScore() const             { return score; }
+    int getVersion() const           { return version; }
 
     void setID(int v)                       { id = v; }
     void setNom(const QString &v)           { nom = v; }
@@ -69,6 +68,7 @@ public:
     void setMensuration(const QString &v)   { mensuration = v; }
     void setCategorie(const QString &v)     { categorie = v; }
     void setScore(int v)                    { score = v; }
+    void setVersion(int v)                  { version = v; }
 
     bool valider(QString &erreur) const;
 
@@ -91,7 +91,6 @@ public:
     static QStringList nomsMesures();
 
     static bool ajouterCommande(int clientId, double montant, bool *devientVip = nullptr);
-    static bool recalculerScore(int clientId);
     static QList<LigneFidelite> classementFidelite();
 
     static QList<QPair<QString, int>> repartitionCategories();
@@ -107,11 +106,7 @@ public:
     }
 
 private:
-    static bool executer(QSqlQuery &q);
-    static QString traduire(const QString &texte);
     static int indice(double valeur, const QList<double> &seuils);
-    static int clientDeMesure(int mesureId);
-    static bool actualiserResume(int clientId);
     static void analyser(Evolution &e);
 
     static QString erreurSql;
@@ -119,5 +114,6 @@ private:
     QString nom, mail, tel, naissance, mensuration;
     QString categorie = QStringLiteral("Standard");
     int score = 0;
+    int version = 0;
 };
 

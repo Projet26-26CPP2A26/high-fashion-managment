@@ -8,3 +8,11 @@ build-*/
 oracle.local*
 *.env
 .vscode/
+
+serveur.local.ini
+serveur.test.ini
+aurea.client.ini
+*.log
+*.pfx
+dist/
+.superpowers/

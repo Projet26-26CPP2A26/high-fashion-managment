@@ -18,7 +18,6 @@ public:
 
 private:
     void attach();
-    int m_task;
     QString m_file;
     QPlainTextEdit *m_note;
     QLabel *m_info;

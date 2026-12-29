@@ -1,12 +1,17 @@
+#include "horloge.h"
 #include "mainwindow.h"
 #include "LogoAnimation.h"
 #include "TransitionAnimation.h"
 #include "UiAnimations.h"
+#include "bandeau.h"
 #include "clientspage.h"
 #include "dialogskin.h"
 #include "employeespage.h"
 #include "icons.h"
 #include "materialspage.h"
+#include "administrateursdialog.h"
+#include "dialogskin.h"
+#include "notificationbell.h"
 #include "orderspage.h"
 #include "productionpage.h"
 #include "sectionbar.h"
@@ -25,7 +30,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
+MainWindow::MainWindow(ActivityStore &store, QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle(QStringLiteral("AUREA — Atelier haute couture"));
@@ -48,6 +53,7 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     auto *rows = new QVBoxLayout(column);
     rows->setContentsMargins(0, 0, 0, 0);
     rows->setSpacing(0);
+    rows->addWidget(new Bandeau);
     m_bars = new QStackedWidget;
     m_bars->setObjectName("sectionBars");
     m_bars->setFixedHeight(62);
@@ -59,7 +65,7 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     layout->addWidget(column, 1);
 
     MorphOverlay::breathe();
-    m_employees = new EmployeesPage(store, demo);
+    m_employees = new EmployeesPage(store);
     addModule(QStringLiteral("Gestion des employés"), Icons::People, [this] {
         return m_employees;
     });
@@ -128,6 +134,10 @@ QFrame *MainWindow::buildSidebar()
         column->addWidget(button);
         connect(button, &QPushButton::clicked, this, run);
     };
+    action(QStringLiteral("Administrateurs"), Icons::People, [this] {
+        AdministrateursDialog dialog(this);
+        DialogSkin::run(dialog);
+    });
     action(QStringLiteral("Aide"), Icons::Help, [this] {
         showHelp();
     });
@@ -151,13 +161,15 @@ QFrame *MainWindow::buildTitleBar()
     m_title->setObjectName("pageTitle");
     m_subtitle = new QLabel;
     m_subtitle->setObjectName("subtitle");
+    m_subtitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     titles->addStretch();
     titles->addWidget(m_title);
     titles->addWidget(m_subtitle);
     titles->addStretch();
     m_search = new QLineEdit;
     m_search->setObjectName("globalSearch");
-    m_search->setFixedWidth(300);
+    m_search->setMinimumWidth(200);
+    m_search->setMaximumWidth(300);
     m_search->setClearButtonEnabled(true);
     m_search->addAction(QIcon(Icons::pixmap(Icons::Search, QColor("#8f8c86"), 16)), QLineEdit::LeadingPosition);
     connect(m_search, &QLineEdit::textChanged, this, [this](const QString &text) {
@@ -165,9 +177,12 @@ QFrame *MainWindow::buildTitleBar()
     });
     m_date = new QLabel;
     m_date->setObjectName("dateLabel");
-    row->addLayout(titles, 1);
-    row->addWidget(m_search);
+    row->addLayout(titles, 3);
+    row->addWidget(m_search, 1);
     row->addWidget(m_date, 0, Qt::AlignVCenter);
+    auto *bell = new NotificationBell;
+    connect(bell, &NotificationBell::opened, this, &MainWindow::openNotification);
+    row->addWidget(bell);
     return bar;
 }
 
@@ -247,6 +262,15 @@ void MainWindow::showSection(int index)
     m_subtitle->setText(section.subtitle());
 }
 
+void MainWindow::openNotification(const QString &subject)
+{
+    openModule(0);
+    m_employees->openSection(subject == QLatin1String("demandes") ? EmployeesPage::Requests
+            : subject == QLatin1String("taches")                  ? EmployeesPage::Reviews
+            : subject == QLatin1String("badges")                  ? EmployeesPage::Badges
+                                                                  : EmployeesPage::Dashboard);
+}
+
 void MainWindow::showHelp()
 {
     const Entry &entry = m_modules[m_current];
@@ -256,7 +280,7 @@ void MainWindow::showHelp()
 
 void MainWindow::updateDate()
 {
-    m_date->setText(QLocale().toString(QDateTime::currentDateTime(), "dddd d MMMM yyyy · HH:mm"));
+    m_date->setText(QLocale().toString(Horloge::maintenant(), "dddd d MMMM yyyy · HH:mm"));
 }
 
 bool MainWindow::ready() const

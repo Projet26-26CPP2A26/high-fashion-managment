@@ -51,7 +51,7 @@ int OrderDialog::nouveauClient(QWidget *parent, const QVector<AtelierClient> &ex
 
 bool OrderDialog::ouvrir(QWidget *parent, const QString &title, AtelierOrder &c, const QVector<AtelierClient> &clients)
 {
-    if (!c.date().isValid()) c.setDate(QDate::currentDate());
+    if (!c.date().isValid()) c.setDate(Horloge::aujourdhui());
     if (!c.livraison().isValid()) c.setLivraison(c.date().addDays(21));
 
     QDialog dlg(parent);

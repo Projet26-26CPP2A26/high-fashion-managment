@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "materialspage.h"
 #include "QrAnimation.h"
 #include "dialogskin.h"
@@ -46,7 +47,7 @@ void MaterialsPage::updateLot()
     ui->qrImage->clear();
     qrAnimation->setCode(QrService::generate(code, 1));
     ui->qrPayload->setText(QStringLiteral("Fiche datée · Lot %1 · %2")
-                               .arg(m.lot(), QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")));
+                               .arg(m.lot(), Horloge::maintenant().toString("dd/MM/yyyy HH:mm")));
     ui->qrPayload->setToolTip(code);
     ui->qrTitle->setText(QStringLiteral("Lot ") + m.lot());
     ui->openPhonePageButton->setEnabled(!currentQrText.isEmpty());

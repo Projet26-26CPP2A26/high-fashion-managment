@@ -1,10 +1,13 @@
 #include "reviewboard.h"
 #include "activityboard.h"
+#include "api.h"
 #include "employeetile.h"
 #include "UiAnimations.h"
 #include "LogoAnimation.h"
 #include "submitdialog.h"
 #include <QDesktopServices>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -13,7 +16,6 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStackedWidget>
-#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -121,15 +123,28 @@ ReviewBoard::ReviewBoard(ActivityBoard &board, QWidget *parent)
         decide(false);
     });
     connect(m_open, &QPushButton::clicked, this, [this] {
-        if (SubmitDialog::allowed(m_current.file) && QFileInfo::exists(m_current.file)) {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(m_current.file));
-        } else {
-            Fx::toast(window(), QStringLiteral("Fichier introuvable"));
+        QString name;
+        QByteArray content;
+        if (!m_board.store().readFile(m_current.attachment, &name, &content) || !SubmitDialog::allowed(name)) {
+            Fx::toast(window(), QStringLiteral("Fichier illisible. ") + m_board.store().error());
+            return;
+        }
+        // Copie temporaire, ouverte avec le programme habituel du poste.
+        const QString folder = QDir::temp().filePath(QStringLiteral("aurea-depots/%1").arg(m_current.attachment));
+        QDir().mkpath(folder);
+        QFile file(QDir(folder).filePath(QFileInfo(name).fileName()));
+        if ((!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) && !file.exists()) {
+            Fx::toast(window(), QStringLiteral("Impossible d'ouvrir le fichier sur ce poste"));
+            return;
+        }
+        file.close();
+        QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()));
+    });
+    connect(&Api::instance(), &Api::change, this, [this](const QSet<QString> &subjects) {
+        if (subjects.contains(QStringLiteral("taches"))) {
+            reload();
         }
     });
-    auto *timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, &ReviewBoard::reload);
-    timer->start(1000);
     reload();
 }
 
@@ -200,7 +215,7 @@ void ReviewBoard::show(int id)
     m_steps->setVisible(!steps.isEmpty());
     m_note->setText(t.note.isEmpty() ? QString() : QStringLiteral("« ") + t.note + QStringLiteral(" »"));
     m_open->setVisible(!t.file.isEmpty());
-    m_open->setText(QStringLiteral("Ouvrir : ") + QFileInfo(t.file).fileName().section('_', 2));
+    m_open->setText(QStringLiteral("Ouvrir : ") + t.file);
     m_stars->setValue(4);
     int delay = Motion::Step;
     for (QWidget *w : QList<QWidget *>{m_title, m_info, m_steps, m_note}) {
@@ -223,7 +238,7 @@ void ReviewBoard::decide(bool accept)
     }
     const WorkTask task = m_current;
     if (!m_board.review(task, accept, m_stars->value(), feedback)) {
-        Fx::toast(window(), QStringLiteral("Ce dépôt a déjà été traité"));
+        Fx::toast(window(), m_board.store().error());
         reload();
         return;
     }

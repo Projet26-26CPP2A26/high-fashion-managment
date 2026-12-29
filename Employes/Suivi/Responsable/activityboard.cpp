@@ -1,4 +1,6 @@
 #include "activityboard.h"
+#include "api.h"
+#include "employeerepository.h"
 #include "employeepopup.h"
 #include "employeetile.h"
 #include "dialogskin.h"
@@ -55,9 +57,10 @@ QLabel *kpi(QHBoxLayout *row, const QString &title, const QString &color)
 }
 }
 
-ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
+ActivityBoard::ActivityBoard(ActivityStore &store, EmployeeRepository &repository, QWidget *parent)
     : QWidget(parent)
     , m_store(store)
+    , m_repository(repository)
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -72,10 +75,10 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
 
     m_filter = new QComboBox;
     m_filter->addItems({QStringLiteral("Tous les statuts"), kWatch, kActive, kPause, kIdle, kOffline, kDone, kAbsent});
-    m_day = new QDateEdit(QDate::currentDate());
+    m_day = new QDateEdit(Horloge::aujourdhui());
     m_day->setCalendarPopup(true);
     m_day->setDisplayFormat("dd/MM/yyyy");
-    m_day->setMaximumDate(QDate::currentDate());
+    m_day->setMaximumDate(Horloge::aujourdhui());
     m_alert = new QPushButton;
     m_alert->setProperty("danger", true);
     m_status = new QLabel;
@@ -156,7 +159,7 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     });
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
-        const QDate today = QDate::currentDate();
+        const QDate today = Horloge::aujourdhui();
         if (m_day->maximumDate() != today) {
             const bool followed = m_day->date() == m_day->maximumDate();
             m_day->setMaximumDate(today);
@@ -165,7 +168,6 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
             }
         }
         refresh();
-        notify();
     });
     timer->start(1000);
     auto *pulse = new QTimer(this);
@@ -183,16 +185,6 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     m_pulseClock.start();
     pulse->start(Fx::ambientInterval(this) * 2);
     refresh();
-}
-
-QString ActivityBoard::reference(int id) const
-{
-    for (auto it = m_people.begin(); it != m_people.end(); ++it) {
-        if (it->id() == id) {
-            return it.key();
-        }
-    }
-    return QString();
 }
 
 QString ActivityBoard::displayName(const QString &reference) const
@@ -227,8 +219,8 @@ void ActivityBoard::setSearch(const QString &text)
 
 QString ActivityBoard::assignTask(const QString &reference, const QString &title, int minutes)
 {
-    const int id = employee(reference).id();
-    return id && assignHandler ? assignHandler(id, title, minutes) : QStringLiteral("Affectation indisponible.");
+    const Employee e = employee(reference);
+    return m_repository.assign(e.id(), title, e.specialty(), 0, minutes) ? QString() : m_repository.error();
 }
 
 void ActivityBoard::openEmployee(const QString &reference)
@@ -253,13 +245,19 @@ int ActivityBoard::connected()
 
 QVector<WorkSession> ActivityBoard::sessionsToday()
 {
-    return collect(QDate::currentDate());
+    return collect(Horloge::aujourdhui());
 }
 
 QVector<WorkSession> ActivityBoard::collect(const QDate &day)
 {
     QHash<QString, WorkSession> byPerson;
-    for (const WorkSession &s : m_store.sessions(day)) {
+    const QVector<WorkSession> sessions = m_store.sessions(day);
+    if (!m_store.error().isEmpty()) {
+        return m_rows;
+    }
+    const bool today = day == Horloge::aujourdhui();
+    const auto tasks = today ? m_store.tasksByPerson() : QHash<QString, QVector<WorkTask>>();
+    for (const WorkSession &s : sessions) {
         if (!m_people.contains(s.name)) {
             continue;
         }
@@ -282,10 +280,10 @@ QVector<WorkSession> ActivityBoard::collect(const QDate &day)
         if (!s.login.isValid()) {
             s.state = kAbsent;
         }
-        if (day == QDate::currentDate()) {
-            const QVector<WorkTask> tasks = m_store.tasks(s.name);
-            s.tasksTotal = int(tasks.size());
-            for (const WorkTask &t : tasks) {
+        if (today) {
+            const QVector<WorkTask> own = tasks.value(s.name);
+            s.tasksTotal = int(own.size());
+            for (const WorkTask &t : own) {
                 if (t.state == WorkTask::Current) {
                     s.taskSpent = t.spent;
                     s.taskPlanned = t.planned;
@@ -312,7 +310,7 @@ QVector<WorkSession> ActivityBoard::collect(const QDate &day)
 
 void ActivityBoard::refresh()
 {
-    const bool live = m_day->date() == QDate::currentDate();
+    const bool live = m_day->date() == Horloge::aujourdhui();
     m_rows = collect(m_day->date());
     const QString error = m_store.error();
     int online = 0, paused = 0, work = 0, overtime = 0, watch = 0;
@@ -342,8 +340,9 @@ void ActivityBoard::refresh()
     m_overtime->setText(clockText(overtime));
     m_alert->setVisible(watch > 0);
     m_alert->setText(QStringLiteral("▲  %1 à surveiller").arg(watch));
-    m_status->setText(!error.isEmpty() ? QStringLiteral("Erreur : ") + error
-            : live                     ? QStringLiteral("●  En direct · ") + QTime::currentTime().toString("HH:mm:ss")
+    m_status->setText(!error.isEmpty() ? error
+            : !Api::instance().enLigne() ? QStringLiteral("●  Hors ligne · dernières données reçues")
+            : live                     ? QStringLiteral("●  En direct · ") + Horloge::maintenant().toString("HH:mm:ss")
                                        : QStringLiteral("Historique"));
 
     m_table->setSortingEnabled(false);
@@ -433,24 +432,6 @@ void ActivityBoard::resizeEvent(QResizeEvent *event)
     });
 }
 
-void ActivityBoard::notify()
-{
-    const QVector<ActivityEvent> events = m_store.events(QDate::currentDate());
-    for (const ActivityEvent &e : events) {
-        if (!m_people.contains(e.who)
-            || (!e.text.startsWith(QStringLiteral("Dépôt")) && e.text != QStringLiteral("Demande une nouvelle tâche"))) {
-            continue;
-        }
-        const QString latest = e.at.toString(Qt::ISODate) + e.who + e.text;
-        if (!m_lastEvent.isEmpty() && latest != m_lastEvent && window()->isVisible()) {
-            Fx::toast(window(), displayName(e.who) + QStringLiteral(" — ") + e.text);
-        }
-        m_lastEvent = latest;
-        return;
-    }
-    m_lastEvent = "-";
-}
-
 QVector<WorkTask> ActivityBoard::reviews()
 {
     QVector<WorkTask> out;
@@ -464,16 +445,11 @@ QVector<WorkTask> ActivityBoard::reviews()
 
 bool ActivityBoard::review(const WorkTask &task, bool accept, int rating, const QString &feedback)
 {
-    if (!m_store.review(task.id, accept, rating, feedback)) {
-        return false;
+    const bool ok = m_store.review(task.id, accept, rating, feedback);
+    if (ok) {
+        refresh();
     }
-    WorkSession who;
-    who.name = task.who;
-    m_store.log(who,
-        (accept ? QStringLiteral("Dépôt validé (%1/5) : ").arg(rating) : QStringLiteral("Correction demandée : "))
-            + task.title);
-    refresh();
-    return true;
+    return ok;
 }
 
 bool ActivityBoard::exportCsv(const QString &path) const

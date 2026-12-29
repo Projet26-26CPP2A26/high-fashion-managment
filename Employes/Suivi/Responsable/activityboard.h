@@ -4,9 +4,9 @@
 #include <QHash>
 #include <QElapsedTimer>
 #include <QWidget>
-#include <functional>
 
 class EmployeePopup;
+class EmployeeRepository;
 class EmployeeTile;
 class QComboBox;
 class QDateEdit;
@@ -19,7 +19,7 @@ class QTableWidget;
 class ActivityBoard : public QWidget {
     Q_OBJECT
 public:
-    explicit ActivityBoard(ActivityStore &store, QWidget *parent = nullptr);
+    ActivityBoard(ActivityStore &store, EmployeeRepository &repository, QWidget *parent = nullptr);
     void setEmployees(const QVector<Employee> &employees);
     void setSearch(const QString &text);
     bool exportCsv(const QString &path) const;
@@ -32,7 +32,6 @@ public:
     {
         return m_people.value(reference);
     }
-    QString reference(int employeeId) const;
     QString displayName(const QString &reference) const;
     WorkSession session(const QString &reference) const;
     int connected();
@@ -49,7 +48,6 @@ public:
     }
     QVector<WorkTask> reviews();
     bool review(const WorkTask &task, bool accept, int rating, const QString &feedback);
-    std::function<QString(int, const QString &, int)> assignHandler;
     QString assignTask(const QString &reference, const QString &title, int minutes);
 
 protected:
@@ -59,13 +57,13 @@ private:
     void refresh();
     void refreshTiles(const QVector<WorkSession> &rows);
     void layoutTiles();
-    void notify();
     QVector<WorkSession> collect(const QDate &day);
 
     ActivityStore &m_store;
+    EmployeeRepository &m_repository;
     QHash<QString, Employee> m_people;
     QVector<WorkSession> m_rows;
-    QString m_search, m_lastEvent;
+    QString m_search;
     QStringList m_order;
     QHash<QString, EmployeeTile *> m_tiles;
     int m_columns = 0;

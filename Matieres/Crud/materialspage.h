@@ -35,7 +35,7 @@ private:
     MaterialRepository repo;
     QVector<Material> materials;
     QSet<int> lowIds;
-    int editingId = 0;
+    int editingId = 0, editingVersion = 0;
     QImage currentQr;
     QString currentQrText;
     void refresh();

@@ -17,6 +17,8 @@ public:
     double price() const;
     bool low() const;
     double toOrder() const;
+    int version() const { return m_version; }
+    void setVersion(int value) { m_version = value; }
 
     void setId(int value);
     void setName(const QString &value);
@@ -40,4 +42,5 @@ private:
     double m_quantity;
     double m_minimum;
     double m_price;
+    int m_version = 0;
 };

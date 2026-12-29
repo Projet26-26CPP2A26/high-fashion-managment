@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "dashboardpage.h"
 #include "analytics.h"
 #include "productionui.h"
@@ -149,7 +150,7 @@ void DashboardPage::setTasks(const QVector<Task> &tasks)
 
     QStringList labels;
     for (int i = 0; i < 7; ++i)
-        labels << QLocale().toString(QDate::currentDate().addDays(i), "ddd");
+        labels << QLocale().toString(Horloge::aujourdhui().addDays(i), "ddd");
     QVector<double> w;
     for (int v : Analytics::workload(tasks, 7))
         w << v;

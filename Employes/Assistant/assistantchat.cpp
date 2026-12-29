@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "adminassistant.h"
 #include "assistanttext.h"
 #include <QCoreApplication>
@@ -64,7 +65,7 @@ void AdminAssistant::ask(const QString &raw)
             "error");
         return;
     }
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now = Horloge::maintenant();
     if (pausedUntil.isValid() && now < pausedUntil) {
         bubble(QStringLiteral("Limite gratuite atteinte. Réessayez dans %1 s.").arg(now.secsTo(pausedUntil) + 1),
             "error");
@@ -188,7 +189,7 @@ void AdminAssistant::ended()
     } else if (status == 429) {
         const QRegularExpressionMatch delay = QRegularExpression("retryDelay\"\\s*:\\s*\"(\\d+)").match(detail);
         const int wait = std::max(5, delay.hasMatch() ? delay.captured(1).toInt() : 30);
-        pausedUntil = QDateTime::currentDateTime().addSecs(wait);
+        pausedUntil = Horloge::maintenant().addSecs(wait);
         message = QStringLiteral("Limite gratuite atteinte. Réessayez dans %1 s.").arg(wait);
     } else if (status >= 500) {
         message = QStringLiteral("Le service IA est surchargé. Réessayez dans un instant.");

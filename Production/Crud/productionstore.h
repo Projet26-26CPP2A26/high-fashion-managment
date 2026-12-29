@@ -1,4 +1,5 @@
 #pragma once
+#include "horloge.h"
 #include <QDate>
 #include <QMetaType>
 #include <QString>
@@ -6,7 +7,7 @@
 
 class Task {
 public:
-    int id = 0, order = 1, employeeId = 0, progress = 0;
+    int id = 0, order = 1, employeeId = 0, progress = 0, version = 0;
     QString step, priority = QStringLiteral("Moyenne"), employeeName;
     QDate start, end;
     bool employeeAvailable = true;
@@ -16,7 +17,7 @@ public:
         return progress >= 100;
     }
 
-    bool late(const QDate &today = QDate::currentDate()) const
+    bool late(const QDate &today = Horloge::aujourdhui()) const
     {
         return !done() && end.isValid() && end < today;
     }
@@ -46,8 +47,8 @@ public:
         return priority == QLatin1String("Haute") ? 0 : priority == QLatin1String("Moyenne") ? 1 : 2;
     }
 
-    int expected(const QDate &today = QDate::currentDate()) const;
-    int gap(const QDate &today = QDate::currentDate()) const;
+    int expected(const QDate &today = Horloge::aujourdhui()) const;
+    int gap(const QDate &today = Horloge::aujourdhui()) const;
 };
 Q_DECLARE_METATYPE(Task)
 
@@ -86,6 +87,7 @@ public:
     }
 
     static QStringList steps();
+    static QString validate(const Task &task);
 
     static QStringList priorities()
     {

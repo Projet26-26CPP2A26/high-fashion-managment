@@ -90,7 +90,7 @@ void OrdersPage::exportDevisPdf()
     const double rem = sub * m_dvRemise->value() / 100.0;
     const double total = sub - rem;
 
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now = Horloge::maintenant();
     const QString num = QStringLiteral("DEV-") + now.toString(QStringLiteral("yyyyMMdd-HHmm"));
     const QString client = m_dvClient->currentText().toHtmlEscaped();
     const QString modele = m_dvModele->text().trimmed().isEmpty() ? QStringLiteral("—") : m_dvModele->text().trimmed().toHtmlEscaped();
@@ -155,36 +155,14 @@ void OrdersPage::createCommandeFromDevis()
     c.setLivraison(AtelierOrder::dateLivraisonSuggeree(m_dvHeures->value()));
     if (!OrderDialog::ouvrir(this, QStringLiteral("Nouvelle commande depuis le devis"), c, m_clients)) return;
 
-    if (!stockSuffisant() || !insertCommande(c)) return;
-    deduireStock(c.id());
-    m_dvLines.clear();
-    refreshAll();
-    showPage(1);
-}
-
-bool OrdersPage::stockSuffisant()
-{
-    QStringList manque;
-    for (const QuoteLine &l : m_dvLines) {
-        const AtelierMaterial m = AtelierMaterial::charger(l.matiereId());
-        if (m.quantite() < l.qte())
-            manque << QStringLiteral("%1 : %2 demandé, %3 en stock").arg(l.nom()).arg(l.qte()).arg(m.quantite());
-    }
-    if (manque.isEmpty())
-        return true;
-    DialogSkin::warn(this, QStringLiteral("Stock insuffisant"), manque.join('\n'));
-    return false;
-}
-
-void OrdersPage::deduireStock(int commandeId)
-{
     QStringList bas;
-    for (const QuoteLine &l : m_dvLines) {
-        AtelierMaterial::consommer(commandeId, l.matiereId(), l.qte());
-        const AtelierMaterial m = AtelierMaterial::charger(l.matiereId());
-        if (m.quantite() <= m.seuil())
-            bas << QStringLiteral("%1 : reste %2 (seuil %3)").arg(m.nom()).arg(m.quantite()).arg(m.seuil());
+    if (!c.creerDepuisDevis(m_dvLines, &bas)) {
+        DialogSkin::warn(this, QStringLiteral("Commande non créée"), AtelierOrder::derniereErreur());
+        return;
     }
     if (!bas.isEmpty())
         DialogSkin::warn(this, QStringLiteral("Stock bas"), QStringLiteral("À réapprovisionner :\n") + bas.join('\n'));
+    m_dvLines.clear();
+    refreshAll();
+    showPage(1);
 }

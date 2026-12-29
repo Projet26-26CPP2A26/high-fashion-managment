@@ -1,10 +1,11 @@
 #pragma once
+#include "horloge.h"
 #include <QDateTime>
+#include <QHash>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 #include <QVector>
-
-class QSqlQuery;
 
 class WorkSession {
 public:
@@ -15,6 +16,8 @@ public:
     int work = 0, pause = 0, idle = 0, off = 0;
     QString nextTask;
     int taskSpent = 0, taskPlanned = 0, tasksDone = 0, tasksTotal = 0;
+    // Vrai seulement si le poste de l'employé est connecté au serveur en ce moment.
+    bool online = false;
 
     bool ended() const
     {
@@ -23,7 +26,7 @@ public:
 
     bool lost() const
     {
-        return !ended() && lastSeen.secsTo(QDateTime::currentDateTime()) > 20;
+        return id && !ended() && !online;
     }
     QString status() const;
 
@@ -42,20 +45,14 @@ class WorkTask {
 public:
     enum State { Todo, Current, Done, Submitted, Rework };
     int id = 0, planned = 0, spent = 0, state = Todo, stepsDone = 0, rating = 0;
+    // Numéro du fichier joint, gardé par le serveur, et son nom.
+    int attachment = 0;
     QString who, title, specialty, details, note, file, feedback;
     QStringList steps;
     bool ready() const
     {
         return stepsDone == (1 << steps.size()) - 1;
     }
-};
-
-class StoredAttendance {
-public:
-    int employeeId = 0;
-    QDate day;
-    QTime arrival, departure;
-    int pause = 0;
 };
 
 class ReviewStats {
@@ -79,65 +76,55 @@ public:
     QString who, label, via, kind, detail;
 };
 
+// Ce que l'ouverture d'une journée apprend au poste de l'employé.
+class DayStart {
+public:
+    int work = 0, pause = 0, sessionsEver = 0, sessionsToday = 0;
+};
+
+// Activité de l'équipe, lue et modifiée sur le serveur.
 class ActivityStore {
 public:
-    ActivityStore();
-    ~ActivityStore();
-    bool open(const QString &path = QString());
     QString error() const
     {
         return m_error;
     }
 
-    void begin();
-    void commit();
-    int insertSession(const WorkSession &session);
-    int sessionOn(const QString &name, const QDate &day);
-    bool hasSessionOn(const QString &name, const QDate &day)
-    {
-        return sessionOn(name, day) > 0;
-    }
-    bool logAt(const QString &who, const QString &text, const QDateTime &at);
-    int countEvents(const QString &who, const QString &text, const QDate &day);
-    int countSessions(const QString &who, const QDate &day);
-    int acceptedToday();
-    double averageRating();
-    bool hasLiveSession(const QString &name);
-    bool closeLostSessions(const QString &name);
-    bool start(WorkSession &session);
-    bool save(const WorkSession &session);
-    bool log(const WorkSession &session, const QString &text);
+    // Poste de l'employé
+    bool start(WorkSession &session, DayStart *day);
+    static QJsonObject totals(const WorkSession &session);
+    // Travail gardé sur ce poste tant que le serveur ne l'a pas reçu ; message : celui qui n'a pas pu partir.
+    static void keepForLater(const WorkSession &session, const QJsonObject &message);
+    static void forgetKept(const WorkSession &session);
+    QVector<WorkTask> myTasks(double *rating = nullptr);
+    bool saveNow(const QJsonObject &message);
+    bool startTask(int id);
+    bool setSteps(int id, int mask);
+    bool submit(const WorkTask &task, const QString &note, const QString &file);
+
+    // Poste du responsable
     QVector<WorkSession> sessions(const QDate &day);
     QVector<ActivityEvent> events(const QDate &day, const QString &who = QString());
     QVector<WorkTask> tasks(const QString &who);
-    bool hasTaskHistory(const QString &who);
-    int addTask(const WorkTask &task);
+    QHash<QString, QVector<WorkTask>> tasksByPerson();
     QVector<WorkTask> openTasks();
-    bool completeTask(int id);
-    QVector<int> dailyWork(const QString &who, int days);
-    QVector<StoredAttendance> attendance();
-    bool saveAttendance(const StoredAttendance &a);
-    bool removeAttendance(int employeeId, const QDate &day);
-    QDateTime manualAt(int employeeId, const QDate &day);
-    bool setSteps(int id, int mask);
-    bool submit(int id, const QString &note, const QString &file);
-    bool review(int id, bool accept, int rating, const QString &feedback);
     QVector<WorkTask> pendingReviews();
+    bool review(int id, bool accept, int rating, const QString &feedback);
+    bool readFile(int attachment, QString *name, QByteArray *content);
+    int acceptedToday();
+    double averageRating();
     ReviewStats reviewStats(const QString &who);
-    bool setTaskState(const QString &who, int id, int state);
-    bool saveTaskTime(int id, int spent);
-    int addEntry(const QString &who, const QString &label, const QString &via, const QString &kind,
-        const QString &detail = QString(), const QDateTime &at = QDateTime());
+    QVector<int> dailyWork(const QString &who, int days);
+    int countEvents(const QString &who, const QString &text, const QDate &day);
+    bool log(const QString &who, const QString &text);
     QVector<AccessEntry> entries(int limit, const QString &via = QString(), EntryFilter filter = EntryFilter::All);
-    QVector<AccessEntry> entriesAfter(int id);
-    bool clearDay(const QString &who, const QDate &day);
-    QString setting(const QString &key);
-    bool saveSetting(const QString &key, const QString &value);
+
+    static int idOf(const QString &reference);
+    static QString referenceOf(int employeeId);
 
 private:
-    bool run(QSqlQuery &query);
-    QVector<WorkTask> readTasks(QSqlQuery &query);
-    QString m_connection, m_error;
+    QVector<WorkTask> allTasks();
+    QString m_error;
 };
 
 QString clockText(int seconds);

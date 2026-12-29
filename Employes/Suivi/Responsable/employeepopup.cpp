@@ -5,6 +5,7 @@
 #include "UiAnimations.h"
 #include "polish.h"
 #include "taskcatalog.h"
+#include "horloge.h"
 #include <QComboBox>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -66,7 +67,7 @@ protected:
             }
             p.setPen(QColor("#b9b4a8"));
             const QRectF label(plot.left() + slot * i, plot.bottom() + 6, slot, 20);
-            p.drawText(label, Qt::AlignCenter, QLocale().toString(QDate::currentDate().addDays(i - n + 1), "ddd d"));
+            p.drawText(label, Qt::AlignCenter, QLocale().toString(Horloge::aujourdhui().addDays(i - n + 1), "ddd d"));
             if (m_days[i] > 0) {
                 p.drawText(QRectF(label.left(), plot.bottom() - h - 20, slot, 18), Qt::AlignCenter,
                     clockText(m_days[i]).left(5));
@@ -404,7 +405,7 @@ void EmployeePopup::refresh()
         m_values[i]->setText(values[i]);
     }
     showTasks();
-    const QVector<ActivityEvent> events = m_store.events(QDate::currentDate(), m_reference);
+    const QVector<ActivityEvent> events = m_store.events(Horloge::aujourdhui(), m_reference);
     m_log->setRowCount(int(events.size()));
     for (int row = 0; row < events.size(); ++row) {
         const QString cells[] = {events[row].at.toString("HH:mm:ss"), events[row].text};

@@ -12,6 +12,11 @@ class DialogSkin : public QObject {
     Q_OBJECT
 public:
     static int run(QDialog &dialog);
+    // Les fenêtres de saisie sont dessinées dans la page : Qt ne les compte pas comme modales.
+    static bool opened();
+    static void closeAll();
+    // À appeler quand le contenu a changé de taille : la fenêtre s'ajuste et reste au centre.
+    static void refit(QDialog &dialog);
     static bool ask(QWidget *parent, const QString &title, const QString &text,
         const QString &yes = QStringLiteral("Oui"), const QString &no = QStringLiteral("Non"));
     static void info(QWidget *parent, const QString &title, const QString &text);

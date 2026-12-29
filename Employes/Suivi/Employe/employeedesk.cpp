@@ -1,15 +1,21 @@
+#include "bandeau.h"
+#include "horloge.h"
 #include "employeedesk.h"
+#include "api.h"
+#include "appels.h"
+#include "conversions.h"
+#include "demandedialog.h"
 #include "employeetile.h"
 #include "dialogskin.h"
 #include "UiAnimations.h"
 #include "LogoAnimation.h"
+#include "motdepassedialog.h"
+#include "notificationbell.h"
 #include "polish.h"
 #include "submitdialog.h"
-#include "taskcatalog.h"
 #include "timecard.h"
 #include "icons.h"
 #include "badgelink.h"
-#include "badgeservice.h"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -40,6 +46,7 @@ const QString kWork = QStringLiteral("Actif"), kPause = QStringLiteral("En pause
 const QString kNoTask = QStringLiteral("Aucune tâche en cours");
 const int kIdleLimit = 60;
 const int kSleepGap = 30;
+const int kSaveEvery = 15;
 
 int systemIdleSeconds()
 {
@@ -91,7 +98,7 @@ QString minutesText(int seconds)
 }
 }
 
-EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const QString &via, QWidget *parent)
+EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, QWidget *parent)
     : QMainWindow(parent)
     , m_store(store)
     , m_employee(employee)
@@ -110,32 +117,14 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
 
     m_session.name = m_employee.reference();
     m_session.position = m_employee.position();
-    m_session.via = via;
     m_session.state = kWork;
     m_session.task = kNoTask;
-    m_session.login = m_session.lastSeen = m_last = QDateTime::currentDateTime();
-    m_store.closeLostSessions(m_session.name);
-    for (const WorkSession &s : m_store.sessions(m_session.login.date())) {
-        if (s.name == m_session.name) {
-            m_baseWork += s.work;
-            m_basePause += s.pause;
-        }
+    m_last = Horloge::maintenant();
+    if (!m_store.start(m_session, &m_day)) {
+        return;
     }
-    if (!m_store.hasTaskHistory(m_session.name)) {
-        for (const TaskModel &m : TaskCatalog::forSpecialty(specialty())) {
-            WorkTask t;
-            t.who = m_session.name;
-            t.title = m.title;
-            t.details = m.details;
-            t.steps = m.steps;
-            t.planned = m.minutes * 60;
-            t.specialty = specialty();
-            m_store.addTask(t);
-        }
-    }
-    if (m_store.start(m_session)) {
-        m_store.addEntry(m_session.name, m_employee.name(), via, QStringLiteral("ARRIVEE"));
-    }
+    m_baseWork = m_day.work;
+    m_basePause = m_day.pause;
 
     auto *central = new QWidget;
     central->setObjectName("centralwidget");
@@ -183,6 +172,16 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
         m_nav.append(b);
     }
     side->addStretch();
+    auto *account = new QPushButton(QStringLiteral("  Mot de passe"));
+    account->setProperty("nav", true);
+    account->setIcon(Icons::nav(Icons::People));
+    account->setIconSize(QSize(20, 20));
+    account->setMinimumHeight(44);
+    account->setCursor(Qt::PointingHandCursor);
+    connect(account, &QPushButton::clicked, this, [this] {
+        MotDePasseDialog::changer(this);
+    });
+    side->addWidget(account);
     auto *logout = new QPushButton(QStringLiteral("  Fin de journée"));
     logout->setProperty("nav", true);
     logout->setIcon(Icons::nav(Icons::Badge));
@@ -191,6 +190,9 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     side->addWidget(logout);
     root->addWidget(sidebar);
 
+    auto *column = new QVBoxLayout;
+    column->setSpacing(0);
+    column->addWidget(new Bandeau);
     auto *main = new QVBoxLayout;
     main->setContentsMargins(28, 18, 28, 16);
     main->setSpacing(16);
@@ -230,6 +232,25 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     chip->setToolTip(QStringLiteral("Cliquez pour basculer entre temps restant et temps passé"));
     chip->installEventFilter(this);
     chipRow->addWidget(m_pauseButton);
+    auto *ask = new QPushButton(QStringLiteral("Mes demandes"));
+    ask->setObjectName("askButton");
+    ask->setCursor(Qt::PointingHandCursor);
+    connect(ask, &QPushButton::clicked, this, [this] {
+        DemandeDialog dialog(this);
+        DialogSkin::run(dialog);
+    });
+    top->addWidget(ask);
+    auto *bell = new NotificationBell;
+    connect(bell, &NotificationBell::opened, this, [this, ask](const QString &subject) {
+        if (subject == QLatin1String("taches")) {
+            showPage(1);
+        } else if (subject == QLatin1String("demandes")) {
+            ask->click();
+        }
+    });
+    top->addSpacing(8);
+    top->addWidget(bell);
+    top->addSpacing(8);
     top->addWidget(chip);
     main->addLayout(top);
 
@@ -238,14 +259,13 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     m_pages->addWidget(createTasksPage());
     m_pages->addWidget(createLogPage());
     main->addWidget(m_pages, 1);
-    m_notice = label(
-        QStringLiteral("Transparence : le responsable RH voit vos heures, pauses, inactivité, tâches et l'état du PC. "
-                       "Aucune capture d'écran, aucune frappe clavier n'est enregistrée."),
-        "muted");
+    m_notice = label(QString(), "muted");
+    showProblem({});
     m_notice->setWordWrap(true);
     m_notice->setToolTip(QStringLiteral("F11 : plein écran"));
     main->addWidget(m_notice);
-    root->addLayout(main, 1);
+    column->addLayout(main, 1);
+    root->addLayout(column, 1);
     setCentralWidget(central);
 
     connect(m_pauseButton, &QPushButton::clicked, this, &EmployeeDesk::togglePause);
@@ -261,16 +281,25 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
         Qt::DirectConnection);
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
-        tick(QDateTime::currentDateTime(), systemIdleSeconds());
+        tick(Horloge::maintenant(), systemIdleSeconds());
     });
     timer->start(1000);
-    auto *sync = new QTimer(this);
-    connect(sync, &QTimer::timeout, this, [this] {
-        if (!m_finished) {
+    connect(&Api::instance(), &Api::change, this, [this](const QSet<QString> &subjects) {
+        if (m_finished) {
+            return;
+        }
+        if (subjects.contains(QStringLiteral("employes"))) {
+            loadProfile();
+        }
+        if (subjects.contains(QStringLiteral("taches"))) {
             loadTasks();
         }
     });
-    sync->start(3000);
+    connect(&Api::instance(), &Api::lien, this, [this](bool online) {
+        if (online) {
+            save();
+        }
+    });
 
     TablePolish::apply(this);
     Fx::navIndicator(sidebar, m_nav);
@@ -370,9 +399,11 @@ QWidget *EmployeeDesk::createDayPage()
                 return;
             }
         }
-        addLog(QStringLiteral("Demande de nouvelle tâche"));
-        m_store.log(m_session, QStringLiteral("Demande une nouvelle tâche"));
-        Fx::toast(this, QStringLiteral("Demande envoyée au responsable RH"));
+        QString error;
+        if (Appels::faire("demandes.creer", {{"type", "TACHE"}}, &error)) {
+            addLog(QStringLiteral("Demande de nouvelle tâche"));
+        }
+        Fx::toast(this, error.isEmpty() ? QStringLiteral("Demande envoyée au responsable RH") : error);
     });
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
@@ -489,7 +520,7 @@ void EmployeeDesk::showPage(int index)
 
 void EmployeeDesk::togglePause()
 {
-    tick(QDateTime::currentDateTime(), 0);
+    tick(Horloge::maintenant(), 0);
     m_paused = !m_paused;
     setState(
         m_paused ? kPause : kWork, m_paused ? QStringLiteral("Début de pause") : QStringLiteral("Reprise du travail"));
@@ -498,12 +529,10 @@ void EmployeeDesk::togglePause()
 
 void EmployeeDesk::loadTasks()
 {
-    if (m_current.id) {
-        m_store.saveTaskTime(m_current.id, m_current.spent);
-    }
-    const QVector<WorkTask> fresh = m_store.tasks(m_session.name);
+    double rating = 0;
+    const QVector<WorkTask> fresh = m_store.myTasks(&rating);
     if (!m_store.error().isEmpty()) {
-        m_notice->setText(QStringLiteral("Lecture impossible : ") + m_store.error());
+        showProblem(QStringLiteral("Lecture impossible : ") + m_store.error());
         return;
     }
     int maxId = 0;
@@ -533,10 +562,15 @@ void EmployeeDesk::loadTasks()
     }
     m_maxTask = std::max(m_maxTask, maxId);
     m_tasks = fresh;
+    m_rating = rating;
+    const WorkTask before = m_current;
     m_current = WorkTask();
     for (const WorkTask &t : fresh) {
         if (t.state == WorkTask::Current) {
             m_current = t;
+            if (t.id == before.id) {
+                m_current.spent = std::max(t.spent, before.spent);
+            }
         }
     }
     m_session.task = m_current.id ? m_current.title : kNoTask;
@@ -553,14 +587,15 @@ void EmployeeDesk::loadTasks()
 void EmployeeDesk::startTask(int id)
 {
     if (m_current.id) {
-        m_store.saveTaskTime(m_current.id, m_current.spent);
+        m_store.saveNow(message());
     }
-    if (!m_store.setTaskState(m_session.name, id, WorkTask::Current)) {
-        m_notice->setText(m_store.error());
+    if (!m_store.startTask(id)) {
+        showProblem(m_store.error());
+        Fx::toast(this, m_store.error());
         return;
     }
     loadTasks();
-    setState(m_session.state, QStringLiteral("Tâche démarrée : ") + m_current.title);
+    addLog(QStringLiteral("Tâche démarrée : ") + m_current.title);
 }
 
 void EmployeeDesk::setStep(int index, bool done)
@@ -572,11 +607,15 @@ void EmployeeDesk::setStep(int index, bool done)
     if (mask == m_current.stepsDone) {
         return;
     }
+    if (!m_store.setSteps(m_current.id, mask)) {
+        Fx::toast(this, m_store.error());
+        showSteps();
+        return;
+    }
     m_current.stepsDone = mask;
-    m_store.setSteps(m_current.id, mask);
     if (done) {
-        addLog(QStringLiteral("Étape faite : ") + m_current.steps[index]);
-        m_store.log(m_session, QStringLiteral("Étape faite : ") + m_current.steps[index]);
+        note(QStringLiteral("Étape faite : ") + m_current.steps[index]);
+        save();
     }
     refresh();
 }
@@ -619,14 +658,14 @@ bool EmployeeDesk::submitTask(const QString &note, const QString &file)
         return false;
     }
     const WorkTask done = m_current;
-    m_store.saveTaskTime(done.id, done.spent);
-    if (!m_store.submit(done.id, note, file)) {
-        m_notice->setText(QStringLiteral("Dépôt impossible. ") + m_store.error());
+    if (!m_store.submit(done, note, file)) {
+        showProblem(QStringLiteral("Dépôt impossible. ") + m_store.error());
+        Fx::toast(this, m_store.error());
         return false;
     }
     m_current = WorkTask();
     loadTasks();
-    setState(m_session.state, QStringLiteral("Dépôt pour revue : ") + done.title + " (" + clockText(done.spent) + ")");
+    addLog(QStringLiteral("Dépôt pour revue : ") + done.title + " (" + clockText(done.spent) + ")");
     Fx::toast(this, QStringLiteral("Déposée : en attente de validation"));
     for (const WorkTask &t : std::as_const(m_tasks)) {
         if (t.state == WorkTask::Todo || t.state == WorkTask::Rework) {
@@ -715,9 +754,8 @@ void EmployeeDesk::showTasks()
         hint->setMinimumHeight(120);
         m_columns[i]->addWidget(hint);
     }
-    const ReviewStats stats = m_store.reviewStats(m_session.name);
-    m_quality->setText(stats.rating > 0 ? QStringLiteral("Qualité %1/5 ★").arg(stats.rating, 0, 'f', 1)
-                                        : QStringLiteral("Pas encore notée"));
+    m_quality->setText(m_rating > 0 ? QStringLiteral("Qualité %1/5 ★").arg(m_rating, 0, 'f', 1)
+                                    : QStringLiteral("Pas encore notée"));
 }
 
 void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
@@ -737,16 +775,13 @@ void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
     if (delta > kSleepGap) {
         m_session.off += delta;
         track(QStringLiteral("PC hors ligne"), delta);
-        const QString text = QStringLiteral("PC en veille ou suspendu pendant ") + clockText(delta);
-        addLog(text);
-        m_store.log(m_session, text);
+        note(QStringLiteral("PC en veille ou suspendu pendant ") + clockText(delta));
     } else if (m_paused) {
         m_session.pause += delta;
         track(kPause, delta);
         if (!m_pauseWarned && m_basePause + m_session.pause > WorkRules::Pause) {
             m_pauseWarned = true;
-            addLog(QStringLiteral("Pause dépassée"));
-            m_store.log(m_session, QStringLiteral("Pause dépassée"));
+            note(QStringLiteral("Pause dépassée"));
             Fx::toast(this, QStringLiteral("Votre heure de pause est écoulée"));
         }
     } else {
@@ -762,14 +797,8 @@ void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
             m_current.spent += delta;
         }
     }
-    if ((m_sinceSave += delta) >= 3) {
-        m_sinceSave = 0;
-        if (m_current.id) {
-            m_store.saveTaskTime(m_current.id, m_current.spent);
-        }
-        if (!m_store.save(m_session)) {
-            m_notice->setText(QStringLiteral("Enregistrement impossible : ") + m_store.error());
-        }
+    if ((m_sinceSave += delta) >= kSaveEvery) {
+        save();
     }
     refresh();
 }
@@ -777,15 +806,97 @@ void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
 void EmployeeDesk::setState(const QString &state, const QString &event)
 {
     m_session.state = state;
-    addLog(event);
-    m_store.log(m_session, event);
-    m_store.save(m_session);
+    note(event);
+    save();
     refresh();
+}
+
+void EmployeeDesk::note(const QString &text)
+{
+    addLog(text);
+    m_unsent.append({Horloge::maintenant(), m_session.name, text});
+}
+
+QJsonObject EmployeeDesk::message() const
+{
+    QJsonObject args = ActivityStore::totals(m_session);
+    if (m_current.id) {
+        args.insert("tache", m_current.id);
+        args.insert("passe", m_current.spent);
+    }
+    QJsonArray notes;
+    for (const ActivityEvent &e : m_unsent) {
+        notes.append(QJsonObject{{"texte", e.text}, {"le", e.at.toString(Qt::ISODate)}});
+    }
+    args.insert("notes", notes);
+    return args;
+}
+
+// Les totaux partent au serveur sans bloquer l'écran ; s'il est injoignable, ils restent sur ce poste.
+void EmployeeDesk::save()
+{
+    m_sinceSave = 0;
+    if (m_finished) {
+        return;
+    }
+    if (m_saving) {
+        m_saveAgain = true;
+        return;
+    }
+    m_saving = true;
+    m_saveAgain = false;
+    const qsizetype sent = m_unsent.size();
+    Api::instance().appelerAsync("seances.enregistrer", message(), this, [this, sent](const Reponse &r) {
+        m_saving = false;
+        if (m_finished) {
+            return;
+        }
+        if (!r.ok) {
+            ActivityStore::keepForLater(m_session, message());
+            if (r.erreur != Erreur::HorsLigne) {
+                showProblem(QStringLiteral("Enregistrement impossible : ") + r.message);
+            }
+            return;
+        }
+        ActivityStore::forgetKept(m_session);
+        showProblem({});
+        m_unsent.remove(0, sent);
+        if (r.donnees.toObject().value("terminee").toBool()) {
+            m_finished = true;
+            m_logout = true;
+            DialogSkin::warn(this, QStringLiteral("Journée fermée"),
+                QStringLiteral("Cette journée a été fermée ou reprise sur un autre poste. Les heures faites ici sont ajoutées à votre journée."));
+            close();
+            return;
+        }
+        if (m_saveAgain) {
+            save();
+        }
+    });
+}
+
+// Vide : le texte habituel revient.
+void EmployeeDesk::showProblem(const QString &text)
+{
+    m_notice->setText(!text.isEmpty()
+            ? text
+            : QStringLiteral("Transparence : le responsable RH voit vos heures, pauses, inactivité, tâches et l'état du "
+                             "PC. Aucune capture d'écran, aucune frappe clavier n'est enregistrée."));
+}
+
+void EmployeeDesk::loadProfile()
+{
+    const Employee fresh = employeDe(Appels::lire("profil.lire", {"employes"}));
+    if (!fresh.id() || fresh.version() == m_employee.version()) {
+        return;
+    }
+    m_employee = fresh;
+    showPage(m_pages->currentIndex());
 }
 
 void EmployeeDesk::addLog(const QString &text)
 {
-    m_log->add(QDateTime::currentDateTime(), text);
+    m_log->add(Horloge::maintenant(), text);
     static const QStringList names = {QStringLiteral("Tout"), QStringLiteral("Présence"), QStringLiteral("Pauses"),
         QStringLiteral("Tâches"), QStringLiteral("Inactivité")};
     for (int i = 0; i < 5; ++i) {
@@ -890,19 +1001,20 @@ bool EmployeeDesk::eventFilter(QObject *watched, QEvent *event)
 
 void EmployeeDesk::finish(const QString &reason)
 {
-    if (m_finished) {
+    if (m_finished || !ready()) {
         return;
     }
-    tick(QDateTime::currentDateTime(), systemIdleSeconds());
+    tick(Horloge::maintenant(), systemIdleSeconds());
     m_finished = true;
-    if (m_current.id) {
-        m_store.saveTaskTime(m_current.id, m_current.spent);
-    }
-    m_session.logout = m_session.lastSeen = QDateTime::currentDateTime();
     m_session.endReason = reason;
-    m_store.save(m_session);
-    m_store.log(m_session, QStringLiteral("Déconnexion : ") + reason);
-    m_store.addEntry(m_session.name, m_employee.name(), m_session.via, QStringLiteral("DEPART"));
+    QJsonObject args = message();
+    args.insert("motif", reason);
+    m_sent = Appels::faire("seances.fermer", args);
+    if (m_sent) {
+        ActivityStore::forgetKept(m_session);
+    } else {
+        ActivityStore::keepForLater(m_session, args);
+    }
 }
 
 void EmployeeDesk::askBadge()
@@ -920,24 +1032,14 @@ void EmployeeDesk::askBadge()
     form->addRow(text);
     auto *buttons = new QDialogButtonBox;
     buttons->addButton(QStringLiteral("Rester"), QDialogButtonBox::RejectRole);
-    if (m_virtualBadge) {
-        QPushButton *swipe = buttons->addButton(QStringLiteral("Badge virtuel"), QDialogButtonBox::AcceptRole);
-        connect(swipe, &QPushButton::clicked, &dialog, [this, &dialog] {
-            BadgeService service;
-            const QString reply = service.receive(QStringLiteral("BADGE:") + m_badgeUid);
-            if (reply.startsWith(QStringLiteral("OUT;"))) {
-                BadgeLink::instance().sendWhenReady(QStringLiteral("BYE;") + reply.mid(4));
-                emit BadgeLink::instance().answered(reply);
-            } else {
-                BadgeLink::instance().sendWhenReady(QStringLiteral("BYE;")
-                    + BadgeService::plain(m_employee.name().section(' ', 0, 0), 10) + QStringLiteral(";")
-                    + clockText(m_baseWork + m_session.work));
-            }
-            dialog.accept();
-        });
-    }
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     form->addRow(buttons);
+    connect(&Api::instance(), &Api::lien, &dialog, [this, &dialog](bool online) {
+        if (!online) {
+            dialog.reject();
+            Fx::toast(this, QStringLiteral("Serveur injoignable : fermez à nouveau pour quitter sans badge."));
+        }
+    });
     m_badgeExit = &dialog;
     const bool scanned = DialogSkin::run(dialog) == QDialog::Accepted;
     m_badgeExit = nullptr;
@@ -950,10 +1052,9 @@ void EmployeeDesk::askBadge()
     close();
 }
 
-void EmployeeDesk::setBadge(const QString &uid, bool virtualBadge)
+void EmployeeDesk::setBadgeExit(bool on)
 {
-    m_badgeUid = uid;
-    m_virtualBadge = virtualBadge;
+    m_byBadge = on;
 }
 
 void EmployeeDesk::leaveByBadge()
@@ -967,9 +1068,20 @@ void EmployeeDesk::leaveByBadge()
     close();
 }
 
+void EmployeeDesk::expel()
+{
+    if (!m_finished) {
+        m_finished = true;
+        ActivityStore::keepForLater(m_session, message());
+    }
+    m_logout = true;
+    close();
+}
+
 void EmployeeDesk::closeEvent(QCloseEvent *event)
 {
-    if (!m_finished && !m_badgeUid.isEmpty() && (m_virtualBadge || BadgeLink::instance().state() == BadgeLink::On)) {
+    // Sans serveur, le badge ne peut pas être vérifié : la sortie se fait alors comme sans lecteur.
+    if (!m_finished && m_byBadge && Api::instance().enLigne() && BadgeLink::instance().state() == BadgeLink::On) {
         event->ignore();
         QTimer::singleShot(0, this, &EmployeeDesk::askBadge);
         return;

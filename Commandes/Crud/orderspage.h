@@ -55,8 +55,6 @@ private:
     void updateDevis();
     void exportDevisPdf();
     void createCommandeFromDevis();
-    bool stockSuffisant();
-    void deduireStock(int commandeId);
 
     void connectArduino();
     void arduinoTick();

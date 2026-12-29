@@ -135,7 +135,7 @@ void HoursView::showEvent(QShowEvent *event)
 
 bool HoursView::inPeriod(const QDate &day) const
 {
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     switch (m_period->currentIndex()) {
     case 0:
         return day == today;
@@ -150,7 +150,7 @@ bool HoursView::inPeriod(const QDate &day) const
 
 QVector<HoursView::Line> HoursView::lines() const
 {
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     QMap<QString, int> livePause;
     for (const WorkSession &s : m_store.sessions(today)) {
         if (s.login.date() == today) {

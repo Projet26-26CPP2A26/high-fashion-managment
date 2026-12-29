@@ -1,4 +1,5 @@
 #include "employeemodule.h"
+#include "horloge.h"
 #include "TransitionAnimation.h"
 #include "UiAnimations.h"
 #include "ui_employees.h"
@@ -40,7 +41,7 @@ EmployeeModule::EmployeeModule(QWidget *parent)
     ui->employeeChart->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     ui->loadChart->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     if (!initialized) {
-        ui->employeeStatus->setText("Erreur de base : " + repo.error());
+        ui->employeeStatus->setText(repo.error());
         setEnabled(false);
         return;
     }
@@ -170,12 +171,6 @@ EmployeeModule::EmployeeModule(QWidget *parent)
             });
         }
     });
-    auto *timer = new QTimer(this);
-    timer->setInterval(60000);
-    connect(timer, &QTimer::timeout, this, [this] {
-        refresh();
-    });
-    timer->start();
     refresh();
 }
 EmployeeModule::~EmployeeModule()
@@ -253,6 +248,7 @@ void EmployeeModule::refresh()
     refreshEmployees();
     MorphOverlay::breathe();
     refreshCandidates();
+    const int chosen = selectedId(ui->assignmentsTable);
     ui->assignmentsTable->setRowCount(0);
     ui->recentTable->setRowCount(0);
     ui->todayTable->setRowCount(0);
@@ -269,7 +265,7 @@ void EmployeeModule::refresh()
         }
     }
     for (const auto &a : pointages) {
-        if (a.day() == QDate::currentDate() && a.employeeId()) {
+        if (a.day() == Horloge::aujourdhui() && a.employeeId()) {
             minutes += a.minutes();
             overtime += a.overtime();
             ++present;
@@ -299,7 +295,12 @@ void EmployeeModule::refresh()
     }
     updateDashboard();
     ui->completeTaskButton->setEnabled(false);
-    ui->employeeStatus->setText("Gestion des employés · base Oracle");
+    for (int row = 0; chosen && row < ui->assignmentsTable->rowCount(); ++row) {
+        if (ui->assignmentsTable->item(row, 0)->data(Qt::UserRole).toInt() == chosen) {
+            ui->assignmentsTable->selectRow(row);
+        }
+    }
+    ui->employeeStatus->setText("Gestion des employés");
     updateStatistics();
 }
 void EmployeeModule::updateDashboard()

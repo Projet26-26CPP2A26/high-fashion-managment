@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "employeemodule.h"
 #include "ui_employees.h"
 #include "icons.h"
@@ -100,7 +101,7 @@ void EmployeeModule::updateStatistics()
             .arg(available)
             .arg(employees.size() - available));
 
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     int monthMinutes = 0, monthOvertime = 0;
     for (const auto &a : pointages) {
         if (a.arrival().isValid() && a.day().year() == today.year() && a.day().month() == today.month()) {
@@ -145,7 +146,7 @@ void EmployeeModule::updateStatistics()
 
 void EmployeeModule::updateHoursChart()
 {
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     QVector<double> hours(7, 0.0);
     QStringList labels;
     for (int i = 0; i < 7; ++i) {

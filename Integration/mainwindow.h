@@ -16,7 +16,7 @@ class QVBoxLayout;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(ActivityStore &store, bool demo = false, QWidget *parent = nullptr);
+    explicit MainWindow(ActivityStore &store, QWidget *parent = nullptr);
     bool ready() const;
     void logout();
     void openModule(int index);
@@ -41,6 +41,7 @@ private:
     void addModule(const QString &title, int icon, const std::function<ModulePage *()> &create);
     void showSection(int index);
     void showHelp();
+    void openNotification(const QString &subject);
     void updateDate();
 
     QVector<Entry> m_modules;

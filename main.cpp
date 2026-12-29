@@ -1,23 +1,21 @@
 #include "activityboard.h"
+#include "api.h"
+#include "appels.h"
 #include "badgelink.h"
 #include "badgepage.h"
 #include "badgewatcher.h"
 #include "scantoast.h"
 #include "badgeservice.h"
 #include "activitystore.h"
+#include "conversions.h"
 #include "dialogskin.h"
 #include "employeedesk.h"
-#include "employeemodule.h"
-#include "employeerepository.h"
 #include "mainwindow.h"
 #include "UiAnimations.h"
 #include "greeting.h"
 #include "logindialog.h"
 #include "sound.h"
 #include "TransitionAnimation.h"
-#include "oraclecheck.h"
-#include "oracleconnection.h"
-#include "oraclemodulecheck.h"
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
@@ -28,14 +26,10 @@
 #include <QLabel>
 #include <QLocalServer>
 #include <QLocale>
-#include <QMessageBox>
 #include <QPointer>
 #include <QProcess>
 #include <QScreen>
-#include <QStandardPaths>
-#include <QThread>
 #include <QTimer>
-#include <cstdio>
 #include <memory>
 
 namespace {
@@ -89,56 +83,28 @@ int main(int argc, char *argv[])
     QCommandLineParser parser;
     parser.setApplicationDescription("AUREA — Atelier haute couture (C++ / Qt Widgets)");
     parser.addHelpOption();
-    parser.addOption({"oracle-test", "Tester la connexion Oracle (ODBC, DSN Source_Projet2A) puis quitter."});
-    parser.addOption({"oracle-test-modules",
-        "Tester le module Employés sur Oracle (CRUD, données d'essai supprimées) puis quitter."});
-    parser.addOption({"oracle", "Conservé pour compatibilité : Oracle est toujours utilisé."});
-    parser.addOption({"live", "Utilisation réelle : sans les employés animés de la démonstration."});
     parser.addOption({"watch", "Surveiller le lecteur de badges quand AUREA est fermé."});
     parser.addOption({"badge", "Ouvrir la session du titulaire de ce badge.", "uid"});
     parser.process(app);
-    const QStringList forward = parser.isSet("live") ? QStringList{QStringLiteral("--live")} : QStringList();
     if (parser.isSet("watch")) {
-        return BadgeWatcher::run(forward);
+        return BadgeWatcher::run();
     }
 
-    if (parser.isSet("oracle-test") || parser.isSet("oracle-test-modules")) {
-        const OracleCheck::Report report =
-            parser.isSet("oracle-test-modules") ? OracleCheck::runModules() : OracleCheck::run();
-        std::fprintf(stdout, "%s\n", qPrintable(report.text));
-        std::fflush(stdout);
-        QMessageBox box(report.ok ? QMessageBox::Information : QMessageBox::Warning, "AUREA — test Oracle", report.text,
-            QMessageBox::Ok);
-        box.setTextFormat(Qt::PlainText);
-        box.exec();
-        return report.ok ? 0 : 2;
-    }
-
-    class OracleShutdown {
-    public:
-        ~OracleShutdown()
-        {
-            OracleConnection::instance().shutdown();
-        }
-    } oracleShutdown;
     app.setQuitOnLastWindowClosed(false);
     QLocalServer::removeServer(QStringLiteral("AUREA_integration_app"));
     QLocalServer alive;
     alive.listen(QStringLiteral("AUREA_integration_app"));
     QProcess::startDetached(
-        QCoreApplication::applicationFilePath(), QStringList(forward) << QStringLiteral("--watch"), QDir::currentPath());
+        QCoreApplication::applicationFilePath(), {QStringLiteral("--watch")}, QDir::currentPath());
     QString pendingBadge = parser.value("badge");
-    if (!pendingBadge.isEmpty()) {
-        LoginDialog::setMode(LoginDialog::Office);
-    }
-
-    const bool demo = !parser.isSet("live");
-    ActivityStore store;
-    if (!store.open(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-            + (demo ? "/activity_demo.sqlite" : "/activity.sqlite"))) {
-        DialogSkin::warn(nullptr, "AUREA", QStringLiteral("Suivi d'activité indisponible : ") + store.error());
+    const ClientConfig config = ClientConfig::lire(ClientConfig::chercher(QCoreApplication::applicationDirPath()));
+    if (!config.valide()) {
+        DialogSkin::warn(nullptr, QStringLiteral("AUREA"), config.erreur);
         return 1;
     }
+    Api &api = Api::instance();
+    api.configurer(config);
+    ActivityStore store;
     MorphOverlay *overlay = nullptr;
     const auto logoOf = [](QWidget *window) {
         const QLabel *logo = window->findChild<QLabel *>("logo");
@@ -178,83 +144,31 @@ int main(int argc, char *argv[])
 
     MorphOverlay::warmUp();
     Sound::prepare();
-    std::unique_ptr<QThread> warm(QThread::create([] {
-        OracleConnection::warmUp();
-    }));
-    warm->start();
-    class WarmEnd {
-    public:
-        QThread *thread;
-        ~WarmEnd()
-        {
-            thread->wait();
-        }
-    } warmEnd{warm.get()};
-    if (demo && store.setting("admin_badge").isEmpty()) {
-        store.saveSetting("admin_badge", "11223344");
-    }
-    BadgeService::setAdmin(store.setting("admin_badge"));
     BadgeLink::instance().startAuto();
     ScanToast::install();
-    const auto scanLogin = [&store](const QString &text) {
-        LoginDialog::BadgeResult out;
-        const QString uid = BadgeService::normalize(text);
-        if (!uid.isEmpty() && uid == BadgeService::admin()) {
-            out.role = LoginDialog::Admin;
-            out.name = QStringLiteral("Responsable RH");
-            out.reply = QStringLiteral("IN;Admin;") + QTime::currentTime().toString("HH:mm");
-            return out;
-        }
-        if (!OracleConnection::instance().open()) {
-            out.reply = QStringLiteral("ERR");
-            return out;
-        }
-        BadgeService service;
-        out.reply = service.enter(uid);
-        if (out.reply.startsWith("IN;")) {
-            out.role = LoginDialog::EmployeeRole;
-            out.employeeId = service.employeeOf(uid);
-            EmployeeRepository people;
-            out.name = people.findEmployee(out.employeeId).name();
-        } else if (out.reply != "ERR") {
-            store.addEntry(
-                QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"), QStringLiteral("REFUSE"));
-        }
-        return out;
-    };
-    const auto makeLogin = [&store, scanLogin] {
-        auto *login = new LoginDialog;
-        login->badgeHandler = scanLogin;
-        login->refusedHandler = [&store](const QString &user) {
-            store.addEntry(QString(), QStringLiteral("Identifiant refusé"), QStringLiteral("LIGNE"),
-                QStringLiteral("REFUSE"), user.isEmpty() ? QStringLiteral("vide") : user);
-        };
-        login->badgeList = [&store] {
-            QVector<QPair<QString, QString>> list;
-            const QString admin = BadgeService::admin();
-            if (admin.size() > 3) {
-                list.append(qMakePair(admin, QStringLiteral("Responsable RH")));
-            }
-            if (OracleConnection::instance().open()) {
-                BadgeService service;
-                list += service.badges();
-            }
-            return list;
-        };
-        return login;
-    };
-    std::unique_ptr<LoginDialog> next(makeLogin());
+    std::unique_ptr<LoginDialog> next(new LoginDialog);
     std::unique_ptr<EmployeeDesk> desk;
     std::unique_ptr<MainWindow> window;
+    // Raison donnée par le serveur quand il ferme une session.
+    QString ended;
+    const auto endSession = [&api, &ended] {
+        if (ended.isEmpty()) {
+            Appels::faire("connexion.fin", {});
+        }
+        api.fermerSession();
+    };
 
     for (;;) {
         std::unique_ptr<LoginDialog> login = std::move(next);
         if (!login) {
-            login.reset(makeLogin());
+            login.reset(new LoginDialog);
         }
         if (overlay) {
             overlay->waitExpanded();
             overlay->waitMessage();
+            // Les écrans de la session fermée ne doivent plus recevoir les données de la suivante.
+            desk.reset();
+            window.reset();
             login->arriveFrom(overlay);
             overlay = nullptr;
         } else {
@@ -265,22 +179,17 @@ int main(int argc, char *argv[])
                 });
             }
         }
-        auto *early = new QTimer(login.get());
-        QObject::connect(early, &QTimer::timeout, early, [early, &warm, &pendingBadge, l = login.get()] {
-            if (warm->isFinished()) {
-                early->stop();
-                OracleConnection::instance().open();
-                if (!pendingBadge.isEmpty()) {
-                    const QString uid = pendingBadge;
-                    pendingBadge.clear();
-                    QTimer::singleShot(1200, l, [l, uid] {
-                        bringFront(l);
-                        l->scanBadge(QStringLiteral("BADGE:") + uid, false, true);
-                    });
-                }
-            }
-        });
-        early->start(400);
+        if (!ended.isEmpty()) {
+            login->showNotice(ended);
+            ended.clear();
+        }
+        if (!pendingBadge.isEmpty()) {
+            QTimer::singleShot(1200, login.get(), [l = login.get(), uid = pendingBadge] {
+                bringFront(l);
+                l->openForwardedBadge(uid);
+            });
+            pendingBadge.clear();
+        }
         const bool accepted = login->exec() == QDialog::Accepted;
         overlay = login->takeOverlay();
         if (!accepted) {
@@ -293,6 +202,7 @@ int main(int argc, char *argv[])
         const LoginDialog::Role role = login->role();
         overlay->waitExpanded();
         const auto stop = [&](const QString &text) {
+            endSession();
             overlay->close();
             overlay = nullptr;
             DialogSkin::warn(nullptr, QStringLiteral("AUREA"), text);
@@ -302,7 +212,7 @@ int main(int argc, char *argv[])
         MorphOverlay::breathe();
 
         QEventLoop loop;
-        bool logout = false;
+        bool logout = false, opened = false;
         QWidget *space = nullptr;
         const auto leave = [&](bool again, const QString &title, const QString &subtitle) {
             logout = again;
@@ -318,52 +228,43 @@ int main(int argc, char *argv[])
             }
             loop.quit();
         };
-        OracleConnection &oracle = OracleConnection::instance();
-        if (!oracle.open()) {
-            stop(oracle.errorMessage());
-            continue;
-        }
-        MorphOverlay::breathe();
-        const QDate today = QDate::currentDate();
-        const QString via = login->usedBadge() ? QStringLiteral("BADGE") : QStringLiteral("LIGNE");
+        const auto expelled = QObject::connect(&api, &Api::sessionFinie, &loop, [&](const QString &reason) {
+            ended = reason;
+            if (!opened) {
+                return;
+            }
+            DialogSkin::closeAll();
+            if (desk) {
+                desk->expel();
+            } else {
+                window->logout();
+            }
+        });
+        QObject::connect(&api, &Api::dejaEnregistre, &loop, [&space] {
+            if (space) {
+                Fx::toast(space, QStringLiteral("Déjà enregistré : le serveur l'avait reçu avant la coupure."));
+            }
+        });
+        const QDate today = Horloge::aujourdhui();
         if (role == LoginDialog::EmployeeRole) {
-            EmployeeRepository people;
-            Employee employee;
-            const QVector<Employee> list = people.loadEmployees();
-            for (const Employee &e : list) {
-                if (login->employeeId() ? e.id() == login->employeeId() : !employee.id() || e.id() < employee.id()) {
-                    employee = e;
-                }
-            }
-            if (!people.error().isEmpty() || !employee.id()) {
-                stop(people.error().isEmpty() ? QStringLiteral("Aucun employé dans la base.") : people.error());
+            QString error;
+            const Employee employee = employeDe(Appels::lire("profil.lire", {"employes"}, &error));
+            if (!error.isEmpty()) {
+                stop(error);
                 continue;
             }
-            if (!(demo && login->usedBadge()) && store.hasLiveSession(employee.reference())) {
-                stop(QStringLiteral(
-                    "Cette session est déjà ouverte (ou vient d'être interrompue).\nRéessayez dans 20 secondes."));
-                continue;
-            }
-            const int ever = store.countSessions(employee.reference(), QDate()),
-                      before = store.countSessions(employee.reference(), today);
-            desk.reset(new EmployeeDesk(store, employee, via));
-            if (login->usedBadge()) {
-                desk->setBadge(login->badgeUid(), login->virtualBadge());
-            }
-            BadgeLink::instance().receiver = [&desk, &store, employee](const QString &line) {
-                BadgeService service;
-                const QString uid = BadgeService::normalize(line.section(':', 1));
-                if (uid.isEmpty() || service.employeeOf(uid) != employee.id()) {
-                    return QStringLiteral("NO;Autre badge");
+            desk.reset(new EmployeeDesk(store, employee));
+            desk->setBadgeExit(login->usedBadge());
+            BadgeLink::instance().receiver = [&desk](const QString &line) {
+                QJsonObject r;
+                if (!Appels::faire("seances.badge", {{"uid", BadgeService::normalize(line.section(':', 1))}}, nullptr, &r)) {
+                    return QStringLiteral("ERR");
                 }
-                const QString reply = service.receive(line);
-                if (reply.startsWith("OUT;") && service.employeeOf(uid) == employee.id() && desk) {
+                const QString reply = r.value("reponse").toString();
+                if (reply.startsWith("OUT;") && desk) {
                     QTimer::singleShot(Motion::Base, desk.get(), [d = desk.get()] {
                         d->leaveByBadge();
                     });
-                } else if (reply.startsWith("NO;")) {
-                    store.addEntry(QString(), QStringLiteral("Test accès non autorisé"), QStringLiteral("BADGE"),
-                        QStringLiteral("REFUSE"));
                 }
                 return reply;
             };
@@ -373,18 +274,15 @@ int main(int argc, char *argv[])
                 stop(store.error());
                 continue;
             }
-            const bool online = !login->usedBadge();
-            if (online) {
-                BadgeService().online(employee.id(), true);
-            }
             const QString firstName = employee.name().section(' ', 0, 0);
             space = desk.get();
-            QObject::connect(desk.get(), &EmployeeDesk::closed, &loop, [&, firstName, online, id = employee.id()](bool again) {
-                if (online) {
-                    BadgeService().online(id, false);
-                }
+            QObject::connect(desk.get(), &EmployeeDesk::closed, &loop, [&, firstName](bool again) {
                 leave(again, QStringLiteral("À bientôt, ") + firstName,
-                    QStringLiteral("Travail enregistré : ") + clockText(desk->workToday()));
+                    (desk->sent() ? QStringLiteral("Travail enregistré : ") : QStringLiteral("Travail gardé sur ce PC : "))
+                        + clockText(desk->workToday()));
+                if (!desk->sent()) {
+                    ended = QStringLiteral("Reconnectez-vous sur ce PC pour envoyer vos heures.");
+                }
             });
             MorphOverlay::prepare(desk.get());
             Fx::steady(desk.get());
@@ -392,20 +290,19 @@ int main(int argc, char *argv[])
             bringFront(desk.get());
             MorphOverlay::breathe();
             overlay->setMessage(
-                Greeting::hello(ever, before, firstName), Greeting::tasks(store.tasks(employee.reference())));
+                Greeting::hello(desk->dayStart().sessionsEver, desk->dayStart().sessionsToday, firstName),
+                Greeting::tasks(desk->tasks()));
         } else {
             const int ever = store.countEvents(adminName, adminEvent, QDate()),
                       before = store.countEvents(adminName, adminEvent, today);
-            window.reset(new MainWindow(store, demo));
+            window.reset(new MainWindow(store));
             MorphOverlay::breathe();
             if (!window->ready()) {
                 window.reset();
-                stop(QString("Impossible de lire la table EMPLOYEES avec l'utilisateur « %1 ».\n"
-                             "Vérifiez que CreateDatabase.bat a été exécuté avec cet utilisateur.")
-                        .arg(OracleConnection::settings().user));
+                stop(QStringLiteral("Les données de l'atelier n'ont pas pu être lues. Réessayez dans un instant."));
                 continue;
             }
-            store.logAt(adminName, adminEvent, QDateTime::currentDateTime());
+            store.log(adminName, adminEvent);
             if (login->usedBadge()) {
                 if (auto *page = window->findChild<BadgePage *>()) {
                     page->leave = [w = window.get()] {
@@ -435,10 +332,22 @@ int main(int argc, char *argv[])
         login.reset();
         QTimer::singleShot(4200, &loop, [&] {
             if (!next) {
-                next.reset(makeLogin());
+                next.reset(new LoginDialog);
             }
         });
+        opened = true;
+        if (!ended.isEmpty()) {
+            QTimer::singleShot(0, &loop, [&] {
+                if (desk) {
+                    desk->expel();
+                } else {
+                    window->logout();
+                }
+            });
+        }
         loop.exec();
+        QObject::disconnect(expelled);
+        endSession();
         if (logout) {
             continue;
         }

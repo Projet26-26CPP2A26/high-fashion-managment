@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "analytics.h"
 #include <algorithm>
 #include <map>
@@ -66,7 +67,7 @@ QVector<StepDelay> Analytics::delays(const QVector<Task> &v)
 QVector<int> Analytics::workload(const QVector<Task> &v, int days)
 {
     QVector<int> out(days, 0);
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     for (int i = 0; i < days; ++i) {
         const QDate d = today.addDays(i);
         for (const Task &t : v)

@@ -1,5 +1,11 @@
 #include "logindialog.h"
+#include "api.h"
+#include "appels.h"
 #include "badgeservice.h"
+#include "horloge.h"
+#include "motdepassedialog.h"
+#include "dialogskin.h"
+#include "poste.h"
 #include "errorbanner.h"
 #include "BadgeAnimation.h"
 #include "ConnectionAnimation.h"
@@ -8,7 +14,6 @@
 #include "kiosktrailer.h"
 #include "wavehand.h"
 #include "sound.h"
-#include <QComboBox>
 #include <QStackedWidget>
 #include "UiAnimations.h"
 #include "LoginAnimation.h"
@@ -30,21 +35,6 @@ LoginDialog::Mode &storedMode()
     static LoginDialog::Mode mode = LoginDialog::Unset;
     return mode;
 }
-}
-
-LoginDialog::Role LoginDialog::authenticate(const QString &user, const QString &password)
-{
-    if (password != "123456") {
-        return None;
-    }
-    const QString name = user.trimmed().toLower();
-    if (name == "admin") {
-        return Admin;
-    }
-    if (name == "employe" || name == QStringLiteral("employé")) {
-        return EmployeeRole;
-    }
-    return None;
 }
 
 LoginDialog::LoginDialog(QWidget *parent)
@@ -73,7 +63,7 @@ LoginDialog::LoginDialog(QWidget *parent)
     root->addWidget(m_scene);
 
     m_user = new QLineEdit;
-    m_user->setPlaceholderText(QStringLiteral("admin ou employe"));
+    m_user->setPlaceholderText(QStringLiteral("prenom.nom"));
     m_password = new QLineEdit;
     m_password->setPlaceholderText(QStringLiteral("••••••"));
     m_password->setEchoMode(QLineEdit::Password);
@@ -97,7 +87,7 @@ LoginDialog::LoginDialog(QWidget *parent)
     auto *date = new QLabel;
     date->setObjectName("loginDate");
     const auto showDate = [date] {
-        date->setText(QLocale().toString(QDateTime::currentDateTime(), "dddd d MMMM · HH:mm:ss"));
+        date->setText(QLocale().toString(Horloge::maintenant(), "dddd d MMMM · HH:mm:ss"));
     };
     showDate();
     auto *clock = new QTimer(this);
@@ -140,7 +130,7 @@ LoginDialog::LoginDialog(QWidget *parent)
     badge->setMinimumHeight(42);
     form->insertWidget(form->indexOf(m_button) + 1, badge);
     connect(badge, &QPushButton::clicked, this, [this] {
-        if (m_role == None && !m_leaving) {
+        if (m_role == None && !m_leaving && !m_busy) {
             setMode(Unset);
             applyMode(true);
         }
@@ -153,6 +143,10 @@ LoginDialog::LoginDialog(QWidget *parent)
     m_pages->addWidget(createChoicePanel());
     root->addWidget(m_pages, 1);
     connect(&BadgeLink::instance(), &BadgeLink::stateChanged, this, &LoginDialog::showLink);
+    m_dots = new QTimer(this);
+    connect(m_dots, &QTimer::timeout, this, [this, n = 0]() mutable {
+        m_button->setText(QStringLiteral("Connexion") + QString(++n % 4, '.'));
+    });
     m_sleep = new QTimer(this);
     m_sleep->setSingleShot(true);
     m_sleep->setInterval(9000);
@@ -182,40 +176,95 @@ QString LoginDialog::user() const
 
 void LoginDialog::submit()
 {
-    if (m_leaving || m_role != None || m_error->locked()) {
+    if (m_leaving || m_busy || m_role != None || m_error->locked()) {
         return;
     }
-    m_role = authenticate(m_user->text(), m_password->text());
-    if (m_role != None) {
-        Sound::play(QStringLiteral("connexion"));
-        for (QWidget *w : QList<QWidget *>{m_user, m_password, m_button}) {
-            w->setEnabled(false);
-        }
-        m_error->clear();
-        markFields(false);
-        auto *dots = new QTimer(this);
-        connect(dots, &QTimer::timeout, this, [this, n = 0]() mutable {
-            m_button->setText(QStringLiteral("Connexion") + QString(++n % 4, '.'));
+    if (user().isEmpty() || m_password->text().isEmpty()) {
+        refuse(QStringLiteral("Identifiant ou mot de passe manquant"), QStringLiteral("Remplissez les deux cases."));
+        return;
+    }
+    m_busy = true;
+    m_error->clear();
+    markFields(false);
+    for (QWidget *w : QList<QWidget *>{m_user, m_password, m_button}) {
+        w->setEnabled(false);
+    }
+    m_dots->start(120);
+    Api::instance().appelerAsync("connexion.motdepasse",
+        {{"identifiant", user()}, {"motdepasse", m_password->text()}, {"poste", Poste::nom()}}, this,
+        [this](const Reponse &r) {
+            const bool entered = r.ok && enter(r.donnees.toObject(), m_password->text());
+            m_busy = false;
+            if (entered) {
+                Sound::play(QStringLiteral("connexion"));
+                m_password->clear();
+                leave(Motion::Quick);
+                return;
+            }
+            m_dots->stop();
+            m_button->setText(QStringLiteral("Se connecter"));
+            for (QWidget *w : QList<QWidget *>{m_user, m_password, m_button}) {
+                w->setEnabled(true);
+            }
+            if (r.ok) {
+                m_password->clear();
+                return;
+            }
+            const bool wrong = r.erreur == Erreur::NonConnecte;
+            if (wrong || r.erreur == Erreur::Verrouille) {
+                m_password->clear();
+                markFields(true);
+            }
+            m_password->setFocus();
+            if (wrong && ++m_failures % 5 == 0) {
+                Sound::play(QStringLiteral("erreur"));
+                Fx::shake(this);
+                m_button->setEnabled(false);
+                m_error->lock(30);
+                return;
+            }
+            refuse(wrong ? QStringLiteral("Connexion refusée")
+                    : r.erreur == Erreur::HorsLigne ? QStringLiteral("Serveur injoignable")
+                                                    : QStringLiteral("Connexion impossible"),
+                r.message);
         });
-        dots->start(120);
-        leave(Motion::Quick);
-        return;
-    }
+}
+
+void LoginDialog::refuse(const QString &title, const QString &text)
+{
     Sound::play(QStringLiteral("erreur"));
     Fx::shake(this);
-    if (refusedHandler) {
-        refusedHandler(user().left(24));
+    m_error->showError(title, text);
+}
+
+void LoginDialog::showNotice(const QString &text)
+{
+    if (mode() == Online) {
+        m_error->showError(QStringLiteral("Session terminée"), text);
+        return;
     }
-    m_password->clear();
-    m_password->setFocus();
-    markFields(true);
-    if (++m_failures % 5 == 0) {
-        m_button->setEnabled(false);
-        m_error->lock(30);
-    } else {
-        m_error->showError(QStringLiteral("Identifiant ou mot de passe incorrect"),
-            QStringLiteral("Vérifiez vos informations puis réessayez."));
+    // Les autres pages n'ont pas de zone d'erreur ; la fenêtre finit d'abord d'arriver.
+    QTimer::singleShot(1200, this, [this, text] {
+        DialogSkin::warn(this, QStringLiteral("Session terminée"), text);
+    });
+}
+
+bool LoginDialog::enter(const QJsonObject &account, const QString &password)
+{
+    Api &api = Api::instance();
+    api.ouvrirSession(account.value("jeton").toString().toLatin1());
+    if (account.value("temporaire").toBool()) {
+        MotDePasseDialog dialog(password, this);
+        if (DialogSkin::run(dialog) != QDialog::Accepted) {
+            Appels::faire("connexion.fin", {});
+            api.fermerSession();
+            return false;
+        }
     }
+    m_account = account;
+    m_account.remove("jeton");
+    m_role = account.value("role").toString() == QLatin1String("ADMIN") ? Admin : EmployeeRole;
+    return true;
 }
 
 void LoginDialog::markFields(bool wrong)
@@ -286,11 +335,12 @@ QWidget *LoginDialog::createChoicePanel()
         });
         box->addWidget(button);
         m_choiceLines << button;
+        return button;
     };
     option(Icons::Online, QStringLiteral("Travail en ligne"), QStringLiteral("Identifiant et mot de passe"),
         Online);
     box->addSpacing(4);
-    option(Icons::Office, QStringLiteral("Travail au bureau"), QStringLiteral("Badge au lecteur"), Office);
+    m_office = option(Icons::Office, QStringLiteral("Travail au bureau"), QStringLiteral("Badge au lecteur"), Office);
     box->addStretch();
     return panel;
 }
@@ -309,7 +359,7 @@ void LoginDialog::applyMode(bool animated)
         go(2);
         BadgeLink::instance().receiver = [this](const QString &line) {
             setMode(Office);
-            return scanBadge(line, true);
+            return scanBadge(line);
         };
         return;
     }
@@ -322,7 +372,6 @@ void LoginDialog::applyMode(bool animated)
         return;
     }
     listen();
-    showBadge(true);
     resetBadgeText();
     const bool nearby = BadgeLink::instance().presence();
     m_kiosk->setCurrentIndex(nearby ? 1 : 0);
@@ -403,26 +452,13 @@ QWidget *LoginDialog::createBadgePanel()
     link->setSpacing(6);
     link->addWidget(m_light);
     link->addWidget(m_linkText);
-    m_badges = new QComboBox;
-    m_badges->setToolTip(QStringLiteral("Badge virtuel pour les essais sans carte"));
-    m_scanButton = new QPushButton(QStringLiteral("Passer"));
-    m_scanButton->setProperty("primary", true);
-    m_scanButton->setAutoDefault(false);
-    auto *row = new QHBoxLayout;
-    row->addWidget(m_badges, 1);
-    row->addWidget(m_scanButton);
     auto *back = new QPushButton(QStringLiteral("Changer de mode"));
     back->setCursor(Qt::PointingHandCursor);
     back->setAutoDefault(false);
-    auto *test = new QLabel(QStringLiteral("Essai sans carte"));
-    test->setProperty("muted", true);
     box->addWidget(m_wave, 0, Qt::AlignHCenter);
     box->addWidget(m_badgeTitle);
     box->addWidget(m_badgeText);
     box->addWidget(m_badge);
-    box->addSpacing(10);
-    box->addWidget(test);
-    box->addLayout(row);
     box->addStretch();
     m_kioskBar = new QWidget;
     auto *bottom = new QHBoxLayout(m_kioskBar);
@@ -437,9 +473,6 @@ QWidget *LoginDialog::createBadgePanel()
             applyMode(true);
         }
     });
-    connect(m_scanButton, &QPushButton::clicked, this, [this] {
-        scanBadge(QStringLiteral("BADGE:") + m_badges->currentData().toString());
-    });
     return panel;
 }
 
@@ -448,78 +481,75 @@ void LoginDialog::showLink()
     const BadgeLink &link = BadgeLink::instance();
     m_light->setState(LinkLight::State(link.state()));
     m_linkText->setText(
-        link.state() == BadgeLink::On ? QStringLiteral("Lecteur prêt") : QStringLiteral("Badge virtuel disponible"));
+        link.state() == BadgeLink::On ? QStringLiteral("Lecteur prêt") : QStringLiteral("Lecteur non connecté"));
+    showOffice();
 }
 
-void LoginDialog::showBadge(bool on)
+void LoginDialog::showOffice()
 {
-    if (on) {
-        if (badgeList) {
-            m_badges->clear();
-            for (const auto &b : badgeList()) {
-                m_badges->addItem(BadgeService::cardName(b.first), b.first);
-            }
-            m_badges->addItem(QStringLiteral("Test accès non autorisé"), QStringLiteral("0BADBAD0"));
-        }
-    }
-    Fx::switchPage(m_pages, on ? 1 : 0);
+    const bool reader = BadgeLink::instance().state() == BadgeLink::On, allowed = Poste::autorise();
+    m_office->setEnabled(reader && allowed);
+    m_office->setText(QStringLiteral("  Travail au bureau\n  ")
+        + (!allowed     ? QStringLiteral("Badge non autorisé sur ce poste")
+                : !reader ? QStringLiteral("Aucun lecteur de badges connecté")
+                          : QStringLiteral("Badge au lecteur")));
 }
 
-QString LoginDialog::scanBadge(const QString &line, bool board, bool real)
+QString LoginDialog::scanBadge(const QString &line)
 {
-    if (m_leaving || m_role != None || !badgeHandler || m_badge->mode() == BadgeAnimation::Checking) {
+    if (m_leaving || m_busy || m_role != None || m_badge->mode() == BadgeAnimation::Checking) {
         return QStringLiteral("WAIT;AUREA");
     }
     if (m_pages->currentIndex() != 1) {
-        showBadge(true);
+        Fx::switchPage(m_pages, 1);
     }
     wake();
     m_badge->present();
     m_badgeText->setText(QStringLiteral("Vérification…"));
-    m_scanButton->setEnabled(false);
     const QString uid = BadgeService::normalize(line.section(':', 1));
-    if (!board) {
-        QTimer::singleShot(Motion::Base, this, [this, uid, real] {
-            if (m_leaving || m_role != None) {
-                return;
-            }
-            const BadgeResult result = badgeHandler(uid);
-            m_badgeUid = uid;
-            m_virtualBadge = !real;
-            answerBadge(result);
-            if (result.role == None) {
-                BadgeLink::instance().sendWhenReady(QStringLiteral("DENY;Badge inconnu"));
-                return;
-            }
-            const QString name = result.role == Admin
-                ? QStringLiteral("Admin")
-                : BadgeService::plain(result.name.section(' ', 0, 0), 10);
-            BadgeLink::instance().sendWhenReady(
-                QStringLiteral("PASS;%1;%2").arg(name, QTime::currentTime().toString("HH:mm")));
-        });
-        return QString();
+    const Reponse r = Api::instance().appeler("connexion.badge", {{"uid", uid}, {"poste", Poste::cle()}});
+    if (!r.ok) {
+        if (r.erreur == Erreur::Interdit) {
+            Poste::oublier();
+            showOffice();
+        }
+        answerBadge(false, r.message);
+        return r.erreur == Erreur::HorsLigne ? QStringLiteral("ERR") : QStringLiteral("NO;Badge inconnu");
     }
-    const BadgeResult result = badgeHandler(uid);
-    m_badgeUid = uid;
-    m_virtualBadge = false;
-    answerBadge(result);
-    return result.reply;
+    const QJsonObject account = r.donnees.toObject();
+    m_busy = true;
+    if (account.value("temporaire").toBool()) {
+        // La carte n'attend pas la fin de la saisie du nouveau mot de passe.
+        QTimer::singleShot(Motion::Base, this, [this, account] {
+            m_busy = false;
+            const bool entered = enter(account, QString());
+            answerBadge(entered, entered ? account.value("nom").toString() : QStringLiteral("Mot de passe non changé."));
+        });
+        return QStringLiteral("WAIT;AUREA");
+    }
+    enter(account, QString());
+    m_busy = false;
+    const QString name = m_role == Admin ? QStringLiteral("Admin") : account.value("nom").toString();
+    answerBadge(true, m_role == Admin ? QStringLiteral("Responsable RH") : name);
+    return QStringLiteral("IN;%1;%2").arg(
+        BadgeService::plain(name.section(' ', 0, 0), 10), Horloge::maintenant().toString("HH:mm"));
 }
 
-void LoginDialog::answerBadge(const BadgeResult &result)
+void LoginDialog::openForwardedBadge(const QString &uid)
 {
-    if (result.role != None) {
-        m_role = result.role;
-        m_employeeId = result.employeeId;
-        m_usedBadge = true;
-    }
-    const bool ok = result.role != None;
+    setMode(Office);
+    const QString reply = scanBadge(QStringLiteral("BADGE:") + uid);
+    BadgeLink::instance().sendWhenReady(reply.startsWith(QLatin1String("IN;")) ? QStringLiteral("PASS") + reply.mid(2)
+                                                                               : QStringLiteral("DENY;Badge inconnu"));
+}
+
+void LoginDialog::answerBadge(bool ok, const QString &text)
+{
+    m_usedBadge = ok;
     m_badge->answer(ok);
     Sound::play(ok ? QStringLiteral("connexion") : QStringLiteral("erreur"));
     m_badgeTitle->setText(ok ? QStringLiteral("Accès autorisé") : QStringLiteral("Accès refusé"));
-    m_badgeText->setText(ok         ? result.name
-            : result.reply == "ERR" ? QStringLiteral("Base de données indisponible.")
-                                    : QStringLiteral("Ce badge n'est pas reconnu."));
+    m_badgeText->setText(text);
     Fx::reveal(m_badgeTitle, 0, Motion::Base);
     Fx::reveal(m_badgeText, 0, Motion::Base);
     if (ok) {
@@ -527,7 +557,6 @@ void LoginDialog::answerBadge(const BadgeResult &result)
         return;
     }
     QTimer::singleShot(2200, this, [this] {
-        m_scanButton->setEnabled(true);
         if (m_role != None) {
             return;
         }
@@ -548,7 +577,7 @@ MorphOverlay *LoginDialog::takeOverlay()
 void LoginDialog::listen()
 {
     BadgeLink::instance().receiver = [this](const QString &line) {
-        return scanBadge(line, true);
+        return scanBadge(line);
     };
 }
 

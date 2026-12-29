@@ -20,6 +20,7 @@ void ErrorBanner::showError(const QString &title, const QString &text)
     }
     m_title = title;
     m_text = text;
+    setToolTip(text);
     open();
 }
 

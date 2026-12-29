@@ -1,17 +1,11 @@
 #include "virtualboard.h"
-#include "badgeservice.h"
 #include "UiAnimations.h"
 #include "sound.h"
-#include <QComboBox>
 #include <QFontMetrics>
-#include <QHBoxLayout>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPushButton>
-#include <QSignalBlocker>
 #include <QTimer>
-#include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 
@@ -45,27 +39,6 @@ VirtualBoard::VirtualBoard(QWidget *parent)
     setMinimumHeight(262);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     home();
-    m_badges = new QComboBox;
-    auto *button = new QPushButton(QStringLiteral("Passer le badge"));
-    button->setObjectName("virtualScanButton");
-    button->setProperty("primary", true);
-    auto *row = new QHBoxLayout;
-    row->addWidget(m_badges, 1);
-    row->addWidget(button);
-    m_box = new QVBoxLayout(this);
-    m_box->setContentsMargins(0, 0, 0, 0);
-    m_box->addStretch();
-    m_box->addLayout(row);
-    connect(button, &QPushButton::clicked, this, [this] {
-        if (m_mode == Checking) {
-            return;
-        }
-        const QString uid = m_badges->currentData().toString();
-        present(uid);
-        if (scan) {
-            scan(uid);
-        }
-    });
     m_life.start();
     connect(m_timer, &QTimer::timeout, this, &VirtualBoard::tick);
     m_timer->start(Fx::ambientInterval(this) * 2);
@@ -120,19 +93,7 @@ void VirtualBoard::display(const QColor &accent, Glyph glyph, const QString &tit
     update();
 }
 
-void VirtualBoard::setBadges(const QVector<QPair<QString, QString>> &badges)
-{
-    const QSignalBlocker block(m_badges);
-    const QString keep = m_badges->currentData().toString();
-    m_badges->clear();
-    for (const auto &b : badges) {
-        m_badges->addItem(BadgeService::cardName(b.first), b.first);
-    }
-    m_badges->addItem(QStringLiteral("Test accès non autorisé"), QStringLiteral("0BADBAD0"));
-    m_badges->setCurrentIndex(std::max(0, m_badges->findData(keep)));
-}
-
-void VirtualBoard::present(const QString &)
+void VirtualBoard::present()
 {
     m_mode = Checking;
     m_clock.start();
@@ -183,7 +144,7 @@ void VirtualBoard::reply(const QString &line, bool sound)
 
 QRectF VirtualBoard::module() const
 {
-    double w = std::clamp((height() - 88.0) / 0.75 + 28, 200.0, 460.0);
+    double w = std::clamp((height() - 46.0) / 0.75 + 28, 200.0, 460.0);
     while (w > 200 && w + 18 + 100 * ((w - 28) * 0.75 + 34) / 216 > width()) {
         w -= 4;
     }
@@ -193,8 +154,7 @@ QRectF VirtualBoard::module() const
 void VirtualBoard::resizeEvent(QResizeEvent *event)
 {
     m_lift = 0;
-    m_lift = std::max(0.0, (height() - module().height() - 58) / 2);
-    m_box->setContentsMargins(0, 0, 0, int(m_lift));
+    m_lift = std::max(0.0, (height() - module().height() - 12) / 2);
     QWidget::resizeEvent(event);
 }
 

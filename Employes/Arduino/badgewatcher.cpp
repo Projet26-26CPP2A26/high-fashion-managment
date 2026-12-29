@@ -18,7 +18,7 @@ bool appRunning()
 }
 }
 
-int BadgeWatcher::run(const QStringList &forward)
+int BadgeWatcher::run()
 {
     {
         QLocalSocket other;
@@ -88,7 +88,7 @@ int BadgeWatcher::run(const QStringList &forward)
                 port.close();
                 closing = false;
                 QProcess::startDetached(QCoreApplication::applicationFilePath(),
-                    QStringList(forward) << QStringLiteral("--badge") << uid, QDir::currentPath());
+                    {QStringLiteral("--badge"), uid}, QDir::currentPath());
             });
             return;
         }

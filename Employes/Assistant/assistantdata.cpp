@@ -1,52 +1,51 @@
 #include "adminassistant.h"
 #include "activitystore.h"
+#include "appels.h"
+#include "badgeservice.h"
 #include "employeerepository.h"
 #include "employeetile.h"
 #include "taskcatalog.h"
 #include <QHash>
 #include <QLocale>
 #include <QMap>
-#include <QSqlQuery>
 #include <algorithm>
 
 QString AdminAssistant::database()
 {
-    QStringList out;
-    QSqlQuery q;
-    if (q.exec("SELECT e.name FROM employee_badges b JOIN employees e ON e.id = b.employee_id ORDER BY UPPER(e.name)")) {
-        QStringList names;
-        while (q.next()) {
-            names << q.value(0).toString();
-        }
-        out << QStringLiteral("Employés ayant un badge (%1) : %2")
-                   .arg(names.size())
-                   .arg(names.isEmpty() ? QStringLiteral("aucun") : names.join(", "));
-    }
-    if (q.exec("SELECT e.name, TRUNC(s.date_scan), MIN(CASE WHEN s.sens = 'ARRIVEE' THEN s.date_scan END), "
-               "MAX(CASE WHEN s.sens = 'DEPART' THEN s.date_scan END), COUNT(*) FROM badge_scans s "
-               "JOIN employees e ON e.id = s.employee_id WHERE s.date_scan >= TRUNC(SYSDATE) - 6 "
-               "GROUP BY e.name, TRUNC(s.date_scan) ORDER BY 2 DESC, 1")) {
-        out << QStringLiteral("Badges Oracle, 7 derniers jours : jour | employé | 1re arrivée | dernier départ | passages");
-        int rows = 0;
-        while (q.next() && rows++ < 120) {
-            const QDateTime first = q.value(2).toDateTime(), last = q.value(3).toDateTime();
-            out << QStringLiteral("%1 | %2 | %3 | %4 | %5")
-                       .arg(q.value(1).toDate().toString("dd/MM"), q.value(0).toString(),
-                           first.isValid() ? first.toString("HH:mm") : "-", last.isValid() ? last.toString("HH:mm") : "-")
-                       .arg(q.value(4).toInt());
+    QStringList out, names;
+    const QHash<int, bool> holders = BadgeService().holders();
+    for (const Employee &e : people.loadEmployees()) {
+        if (holders.contains(e.id())) {
+            names << e.name();
         }
     }
-    if (q.exec("SELECT COUNT(*), SUM(CASE WHEN date_scan >= TRUNC(SYSDATE) THEN 1 ELSE 0 END) FROM badge_scans "
-               "WHERE sens = 'REFUSE' AND date_scan >= TRUNC(SYSDATE) - 6")
-        && q.next()) {
-        out << QStringLiteral("Badges refusés : %1 sur 7 jours, %2 aujourd'hui").arg(q.value(0).toInt()).arg(q.value(1).toInt());
+    out << QStringLiteral("Employés ayant un badge (%1) : %2")
+               .arg(names.size())
+               .arg(names.isEmpty() ? QStringLiteral("aucun") : names.join(", "));
+    out << QStringLiteral("Pointage, 7 derniers jours : jour | employé | arrivée | départ | pause min");
+    const QDate today = Horloge::aujourdhui();
+    int rows = 0;
+    for (const Attendance &a : people.hours()) {
+        if (a.day() <= today.addDays(-7) || rows++ >= 120) {
+            continue;
+        }
+        out << QStringLiteral("%1 | %2 | %3 | %4 | %5")
+                   .arg(a.day().toString("dd/MM"), a.name(), a.arrival().toString("HH:mm"),
+                       a.departure().isValid() ? a.departure().toString("HH:mm") : "-")
+                   .arg(a.pause());
     }
+    int week = 0, day = 0;
+    for (const AccessEntry &e : store.entries(500, QString(), EntryFilter::Refusals)) {
+        week += e.at.date() > today.addDays(-7);
+        day += e.at.date() == today;
+    }
+    out << QStringLiteral("Accès refusés : %1 sur 7 jours, %2 aujourd'hui").arg(week).arg(day);
     return out.join('\n');
 }
 
 QString AdminAssistant::context()
 {
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now = Horloge::maintenant();
     if (snapshotAt.isValid() && snapshotAt.secsTo(now) < 60) {
         return snapshot;
     }
@@ -65,7 +64,7 @@ QString AdminAssistant::context()
         return names.value(reference, reference);
     };
     if (!people.error().isEmpty()) {
-        out << QStringLiteral("Employés : lecture Oracle impossible.");
+        out << QStringLiteral("Employés : lecture impossible.");
     } else {
         out << QStringLiteral("Employés (%1) : id | nom | poste | spécialité | embauche | disponible | charge %")
                    .arg(staff.size());
@@ -223,7 +222,7 @@ QString AdminAssistant::dashboard()
 
 QVector<QStringList> AdminAssistant::issues()
 {
-    const QDate today = QDate::currentDate();
+    const QDate today = Horloge::aujourdhui();
     const QString day = today.toString(Qt::ISODate);
     QVector<QStringList> out;
     QHash<QString, QString> names;
@@ -240,9 +239,15 @@ QVector<QStringList> AdminAssistant::issues()
         out.append({"reviews:" + day + QString::number(reviews),
             QStringLiteral("**%1 revue(s)** à valider").arg(reviews), QStringLiteral("Résume les revues en attente")});
     }
+    QSet<int> asking;
+    for (const QJsonValue &v : Appels::liste("demandes.liste", {"demandes", "employes"})) {
+        if (v["type"].toString() == QLatin1String("TACHE") && v["etat"].toString() == QLatin1String("ATTENTE")) {
+            asking.insert(v["employe"].toInt());
+        }
+    }
     for (const WorkSession &s : store.sessions(today)) {
         const QString who = names.value(s.name, s.name);
-        bool waiting = store.countEvents(s.name, QStringLiteral("Demande une nouvelle tâche"), today) > 0;
+        bool waiting = asking.contains(ActivityStore::idOf(s.name));
         for (const WorkTask &t : store.tasks(s.name)) {
             if (t.state == WorkTask::Todo || t.state == WorkTask::Current || t.state == WorkTask::Rework) {
                 waiting = false;
@@ -274,7 +279,7 @@ void AdminAssistant::scan()
             queuedAction = issue[2];
         }
     }
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now = Horloge::maintenant();
     if (queued.isEmpty() || (digestAt.isValid() && digestAt.secsTo(now) < 600)) {
         return;
     }

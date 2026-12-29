@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "stockreports.h"
 #include "pdfexport.h"
 #include <QBuffer>
@@ -25,7 +26,7 @@ QString StockReports::shell(const QString &title, const QString &subtitle, const
                           "COUTURE · MATIÈRES PREMIÈRES</p><h2>%1</h2><p>%2</p>%3<p class='muted'>Édité le %4 · Prix "
                           "unitaires en dinars tunisiens (DT)</p></body></html>")
         .arg(escape(title), escape(subtitle), body,
-             escape(french.toString(QDateTime::currentDateTime(), QStringLiteral("dd MMMM yyyy à HH:mm"))));
+             escape(french.toString(Horloge::maintenant(), QStringLiteral("dd MMMM yyyy à HH:mm"))));
 }
 
 QString StockReports::cells(const QStringList &values)
@@ -75,7 +76,7 @@ QString StockReports::purchaseHtml(const Material &m, double amount)
             "<p><b>Fournisseur :</b> %1<br><b>Référence du document :</b> "
             "BC-%2-%3</p><table><thead><tr><th>Matière</th><th>Couleur</th><th>Lot de référence</th><th>Quantité "
             "demandée</th><th>Prix estimé / unité</th><th>Montant estimé</th></tr></thead><tbody>")
-            .arg(escape(m.supplier()), QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")),
+            .arg(escape(m.supplier()), Horloge::maintenant().toString(QStringLiteral("yyyyMMdd-HHmmss")),
                  QString::number(m.id()));
     body += cells(
         {m.name(), m.color(), m.lot(), quantity(amount) + " " + m.unit(), money(m.price()), money(amount * m.price())});

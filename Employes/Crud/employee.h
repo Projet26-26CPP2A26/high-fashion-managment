@@ -1,4 +1,5 @@
 #pragma once
+#include "horloge.h"
 #include <QDate>
 #include <QString>
 #include <QTime>
@@ -16,6 +17,7 @@ public:
     bool available() const;
     int baseLoad() const;
     int load() const;
+    int version() const;
     QString reference() const;
 
     void setId(int value);
@@ -27,6 +29,7 @@ public:
     void setAvailable(bool value);
     void setBaseLoad(int value);
     void setLoad(int value);
+    void setVersion(int value);
 
 private:
     int m_id;
@@ -38,6 +41,7 @@ private:
     bool m_available;
     int m_baseLoad;
     int m_load;
+    int m_version = 0;
 };
 
 class Attendance {
@@ -51,8 +55,8 @@ public:
     QTime arrival() const;
     QTime departure() const;
     int pause() const;
-    int minutes(const QTime &now = QTime::currentTime()) const;
-    int overtime(const QTime &now = QTime::currentTime()) const;
+    int minutes(const QTime &now = Horloge::maintenant().time()) const;
+    int overtime(const QTime &now = Horloge::maintenant().time()) const;
 
     void setId(int value);
     void setEmployeeId(int value);

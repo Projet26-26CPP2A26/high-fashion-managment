@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "productionui.h"
 #include "dialogskin.h"
 #include "pdfexport.h"
@@ -111,7 +112,7 @@ QString ProductionUi::document(const QString &title, const QString &body)
 {
     return QStringLiteral("<html><body style='font-family:Segoe UI;font-size:9pt;color:#222'><h1>AUREA — %1</h1>"
                           "<p>Atelier de couture · %2</p>%3</body></html>")
-        .arg(title.toHtmlEscaped(), QDate::currentDate().toString("dd/MM/yyyy"), body);
+        .arg(title.toHtmlEscaped(), Horloge::aujourdhui().toString("dd/MM/yyyy"), body);
 }
 
 QString ProductionUi::headerRow(const QStringList &v)

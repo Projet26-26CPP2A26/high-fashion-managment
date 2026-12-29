@@ -1,4 +1,6 @@
 #include "employeemodule.h"
+#include "comptedialog.h"
+#include "horloge.h"
 #include "ui_employees.h"
 #include <QDateEdit>
 #include "icons.h"
@@ -98,11 +100,11 @@ void EmployeeModule::editEmployee(int id)
         specialty.setCurrentText(e.specialty());
         available.setCurrentIndex(e.available() ? 0 : 1);
     }
-    QDateEdit hired(id ? e.hired() : QDate::currentDate());
+    QDateEdit hired(id ? e.hired() : Horloge::aujourdhui());
     hired.setCalendarPopup(true);
     hired.setDisplayFormat("dd/MM/yyyy");
     hired.setMinimumDate(QDate(1970, 1, 1));
-    hired.setMaximumDate(QDate::currentDate());
+    hired.setMaximumDate(Horloge::aujourdhui());
     QSpinBox load;
     load.setRange(0, 100);
     load.setSuffix(" %");
@@ -120,6 +122,14 @@ void EmployeeModule::editEmployee(int id)
     error.setWordWrap(true);
     error.setStyleSheet("color:#f0b9bb");
     form.addRow(&error);
+    QPushButton access(QStringLiteral("Compte d'accès…"));
+    if (id) {
+        form.addRow("Connexion", &access);
+        connect(&access, &QPushButton::clicked, &dialog, [&] {
+            CompteDialog account(e, &dialog);
+            DialogSkin::run(account);
+        });
+    }
     QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
     buttons.button(QDialogButtonBox::Save)->setText("Enregistrer");
     buttons.button(QDialogButtonBox::Cancel)->setText("Annuler");

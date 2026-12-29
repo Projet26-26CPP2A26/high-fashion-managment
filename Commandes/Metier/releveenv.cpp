@@ -1,5 +1,4 @@
 #include "releveenv.h"
-#include <QSqlQuery>
 
 int ReleveEnv::niveau() const
 {
@@ -25,37 +24,6 @@ QString ReleveEnv::diagnostic() const
     QString s = p.join(QStringLiteral(" · "));
     s[0] = s[0].toUpper();
     return s;
-}
-
-bool ReleveEnv::ajouter() const
-{
-    QSqlQuery q;
-    q.prepare(QStringLiteral("INSERT INTO releves_env (temperature, humidite, lumiere) VALUES (?, ?, ?)"));
-    q.addBindValue(m_temperature);
-    q.addBindValue(m_humidite);
-    q.addBindValue(m_lumiere);
-    if (!q.exec()) {
-        return false;
-    }
-    return true;
-}
-
-QVector<ReleveEnv> ReleveEnv::afficher(int n, QStringList *heures)
-{
-    QVector<ReleveEnv> list;
-    if (heures) heures->clear();
-    QSqlQuery q;
-    q.prepare(QStringLiteral("SELECT temperature, humidite, lumiere, TO_CHAR(date_releve, 'HH24:MI') FROM "
-                             "(SELECT * FROM releves_env ORDER BY id DESC) WHERE ROWNUM <= ?"));
-    q.addBindValue(n);
-    if (!q.exec()) {
-        return list;
-    }
-    while (q.next()) {
-        list.prepend(ReleveEnv(q.value(0).toDouble(), q.value(1).toDouble(), q.value(2).toInt()));
-        if (heures) heures->prepend(q.value(3).toString());
-    }
-    return list;
 }
 
 bool ReleveEnv::depuisLigne(const QString &payload, ReleveEnv &out)

@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "taskdialog.h"
 #include "dialogskin.h"
 #include "productionui.h"
@@ -14,8 +15,8 @@ TaskDialog::TaskDialog(QWidget *parent, const QString &title, const Task &t, con
     step->addItems(TaskStore::steps());
     step->setCurrentText(t.step);
     step->lineEdit()->setPlaceholderText("ex. Broderie main");
-    start = new QDateEdit(t.start.isValid() ? t.start : QDate::currentDate());
-    end = new QDateEdit(t.end.isValid() ? t.end : QDate::currentDate().addDays(7));
+    start = new QDateEdit(t.start.isValid() ? t.start : Horloge::aujourdhui());
+    end = new QDateEdit(t.end.isValid() ? t.end : Horloge::aujourdhui().addDays(7));
     for (auto *d : {start, end}) {
         d->setCalendarPopup(true);
         d->setDisplayFormat("dd/MM/yyyy");

@@ -1,77 +1,5 @@
 #include "client.h"
 #include <QDate>
-#include <QSqlQuery>
-
-int Client::clientDeMesure(int mesureId)
-{
-    QSqlQuery q;
-    q.prepare("SELECT client_id FROM mesures WHERE id = :id");
-    q.bindValue(":id", mesureId);
-    if (!executer(q))
-        return -1;
-    if (!q.next()) {
-        erreurSql = "Prise de mesures introuvable.";
-        return -1;
-    }
-    return q.value(0).toInt();
-}
-
-bool Client::actualiserResume(int clientId)
-{
-    const QList<Mesure> liste = mesures(clientId);
-    QString resume = "Aucune mesure";
-    if (!liste.isEmpty())
-        resume = QString("P%1 / T%2 / H%3")
-                     .arg(liste[0].poitrine, 0, 'f', 0)
-                     .arg(liste[0].taille, 0, 'f', 0)
-                     .arg(liste[0].hanches, 0, 'f', 0);
-    QSqlQuery q;
-    q.prepare("UPDATE clients SET mensuration = :resume WHERE id = :id");
-    q.bindValue(":resume", resume);
-    q.bindValue(":id", clientId);
-    return executer(q);
-}
-
-bool Client::modifierMesure(const Mesure &m)
-{
-    const QDate date = QDate::fromString(m.date.left(10), Qt::ISODate);
-    if (!date.isValid() || date > QDate::currentDate()) {
-        erreurSql = "La date doit être valide et ne pas être dans le futur.";
-        return false;
-    }
-    const int clientId = clientDeMesure(m.id);
-    if (clientId < 0)
-        return false;
-
-    QSqlQuery q;
-    q.prepare("UPDATE mesures SET date_mesure = :jour, poitrine = :poitrine, taille = :taille, hanches = :hanches, "
-              "epaules = :epaules, manche = :manche, hauteur = :hauteur WHERE id = :id");
-    q.bindValue(":jour", date.toString(Qt::ISODate));
-    q.bindValue(":poitrine", m.poitrine);
-    q.bindValue(":taille", m.taille);
-    q.bindValue(":hanches", m.hanches);
-    q.bindValue(":epaules", m.epaules);
-    q.bindValue(":manche", m.manche);
-    q.bindValue(":hauteur", m.hauteur);
-    q.bindValue(":id", m.id);
-    return executer(q) && actualiserResume(clientId);
-}
-
-bool Client::supprimerMesure(int mesureId)
-{
-    const int clientId = clientDeMesure(mesureId);
-    if (clientId < 0)
-        return false;
-    QSqlQuery q;
-    q.prepare("DELETE FROM mesures WHERE id = :id");
-    q.bindValue(":id", mesureId);
-    return executer(q) && actualiserResume(clientId);
-}
-
-QStringList Client::nomsMesures()
-{
-    return { "Poitrine", "Taille", "Hanches", "Épaules", "Manche", "Hauteur" };
-}
 
 void Client::analyser(Evolution &e)
 {
@@ -114,17 +42,40 @@ bool Client::evolutionClient(int clientId, Evolution &resultat)
 int Client::nombreRetouches()
 {
     int total = 0;
-    QSqlQuery q;
-    q.prepare("SELECT client_id FROM mesures GROUP BY client_id HAVING COUNT(*) > 1");
-    if (!executer(q))
-        return 0;
-    QList<int> clients;
-    while (q.next())
-        clients << q.value(0).toInt();
-    for (int id : clients) {
+    for (const QPair<int, QString> &client : listeClients()) {
         Evolution e;
-        if (evolutionClient(id, e) && e.niveau > 0)
+        if (evolutionClient(client.first, e) && e.niveau > 0)
             ++total;
     }
     return total;
+}
+
+int Client::indice(double valeur, const QList<double> &seuils)
+{
+    int i = 0;
+    while (i < seuils.size() && valeur >= seuils[i])
+        ++i;
+    return i;
+}
+
+QString Client::tailleRecommandee(int clientId, QString *detail)
+{
+    const QList<Mesure> m = mesures(clientId);
+    if (m.isEmpty()) {
+        if (detail) *detail = "Aucune mensuration enregistrée pour ce client.";
+        return QString();
+    }
+
+    static const QStringList tailles = { "XS", "S", "M", "L", "XL", "XXL" };
+    const Mesure &d = m.first();
+    const int iP = indice(d.poitrine, { 84, 92, 100, 108, 116 });
+    const int iT = indice(d.taille,   { 68, 76, 84, 92, 100 });
+    const int iH = indice(d.hanches,  { 92, 100, 108, 116, 124 });
+    const int best = qMax(iP, qMax(iT, iH));
+
+    if (detail)
+        *detail = QString("Poitrine → %1\nTaille → %2\nHanches → %3\n\n(d'après les mesures du %4)")
+                      .arg(tailles[iP], tailles[iT], tailles[iH])
+                      .arg(QDate::fromString(d.date.left(10), Qt::ISODate).toString("dd/MM/yyyy"));
+    return tailles[best];
 }

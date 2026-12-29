@@ -1,4 +1,5 @@
 #pragma once
+#include "horloge.h"
 #include <QColor>
 #include <QDate>
 #include <QSet>
@@ -38,6 +39,8 @@ private:
     static QString s_erreur;
 };
 
+class QuoteLine;
+
 class AtelierOrder {
 public:
     static constexpr double TauxHoraire = 35.0;
@@ -58,6 +61,7 @@ public:
     double acompte() const { return m_acompte; }
     QDate livraison() const { return m_livraison; }
     QString statut() const { return m_statut; }
+    int version() const { return m_version; }
 
     void setId(int id) { m_id = id; }
     void setDate(const QDate &d) { m_date = d; }
@@ -67,8 +71,10 @@ public:
     void setAcompte(double a) { m_acompte = a; }
     void setLivraison(const QDate &d) { m_livraison = d; }
     void setStatut(const QString &s) { m_statut = s; }
+    void setVersion(int v) { m_version = v; }
 
     bool ajouter();
+    bool creerDepuisDevis(const QVector<QuoteLine> &lignes, QStringList *bas);
     bool modifier() const;
     static bool supprimer(int id);
     static QVector<AtelierOrder> afficher();
@@ -86,15 +92,15 @@ public:
 
 private:
     int m_id = 0;
-    QDate m_date = QDate::currentDate();
+    QDate m_date = Horloge::aujourdhui();
     int m_clientId = 0;
     QString m_modele;
     double m_montant = 0;
     double m_acompte = 0;
-    QDate m_livraison = QDate::currentDate().addDays(14);
+    QDate m_livraison = Horloge::aujourdhui().addDays(14);
     QString m_statut = QStringLiteral("En attente");
+    int m_version = 0;
 
-    static int clientDe(int id);
     static QString s_erreur;
 };
 
@@ -103,8 +109,6 @@ public:
     AtelierMaterial() = default;
 
     static QVector<AtelierMaterial> afficher();
-    static AtelierMaterial charger(int id);
-    static bool consommer(int commandeId, int matiereId, double quantite);
 
     int id() const { return m_id; }
     QString nom() const { return m_nom; }

@@ -440,7 +440,7 @@ QString AdminAssistant::employeeAction(const QString &name, const QJsonObject &a
         e.setBaseLoad(0);
     }
     if (adding) {
-        e.setHired(QDate::currentDate());
+        e.setHired(Horloge::aujourdhui());
     }
     if (changes.isEmpty()) {
         return QStringLiteral("Indiquez ce qu'il faut modifier pour %1.").arg(who.name());
@@ -597,7 +597,7 @@ void AdminAssistant::card(const QString &summary, const QString &doneTitle, cons
         text->setText(QStringLiteral("<span style='color:#7fc08a'>✓</span> ") + message.toHtmlEscaped().replace('\n', "<br>")
             + QStringLiteral("<br><span style='color:#8f8c86'>Enregistré à %1.</span>")
                   .arg(QTime::currentTime().toString("HH:mm")));
-        store.logAt(QStringLiteral("ADMIN"), message, QDateTime::currentDateTime());
+        store.log(QStringLiteral("ADMIN"), message);
         snapshotAt = QDateTime();
         if (refreshed) {
             refreshed();

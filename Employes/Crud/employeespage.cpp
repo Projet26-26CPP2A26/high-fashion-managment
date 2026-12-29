@@ -3,9 +3,9 @@
 #include "UiAnimations.h"
 #include "activityboard.h"
 #include "adminassistant.h"
+#include "api.h"
 #include "badgepage.h"
-#include "companylink.h"
-#include "companysimulator.h"
+#include "demandesboard.h"
 #include "employeemodule.h"
 #include "heures.h"
 #include "passagefeed.h"
@@ -15,21 +15,21 @@
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSqlDatabase>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <algorithm>
 
-EmployeesPage::EmployeesPage(ActivityStore &store, bool demo, QWidget *parent)
+EmployeesPage::EmployeesPage(ActivityStore &store, QWidget *parent)
     : ModulePage(
           {
               Section(QStringLiteral("Tableau de bord"), QStringLiteral("Tableau de bord"),
                   QStringLiteral("Activité, temps de travail et pauses de l'équipe, en direct."), Icons::Grid),
               Section(QStringLiteral("Revues"), QStringLiteral("Revues"),
                   QStringLiteral("Dépôts des employés : validez, notez ou demandez une correction."), Icons::Check),
+              Section(QStringLiteral("Demandes"), QStringLiteral("Demandes"),
+                  QStringLiteral("Congés, heures et tâches demandés par l'équipe."), Icons::Calendar),
               Section(QStringLiteral("Employés"), QStringLiteral("Employés"),
                   QStringLiteral("Fiches, disponibilité et charge de travail."), Icons::People),
               Section(QStringLiteral("Affectation"), QStringLiteral("Affectation intelligente"),
@@ -46,30 +46,33 @@ EmployeesPage::EmployeesPage(ActivityStore &store, bool demo, QWidget *parent)
 {
     m_module = new EmployeeModule(this);
     MorphOverlay::breathe();
-    m_board = new ActivityBoard(store, this);
+    m_board = new ActivityBoard(store, m_module->repository(), this);
     MorphOverlay::breathe();
     m_reviews = new ReviewBoard(*m_board, this);
-    m_badges = new BadgePage(m_module->repository(), store, this);
+    m_badges = new BadgePage(m_module->repository(), this);
+    m_requests = new DemandesBoard(this);
     MorphOverlay::breathe();
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(m_board);
     m_pages->addWidget(m_module);
     m_pages->addWidget(m_reviews);
     m_pages->addWidget(m_badges);
+    m_pages->addWidget(m_requests);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(26, 22, 26, 18);
     layout->addWidget(m_pages);
-    connect(m_badges, &BadgePage::attendanceChanged, m_module, &EmployeeModule::refresh);
     buildAttendance();
     if (m_module->ready()) {
-        buildSimulator(demo);
-        m_link = new CompanyLink(m_module->repository(), store, *m_board, this);
-        m_board->assignHandler = [this](int id, const QString &title, int minutes) {
-            return m_link->assignTask(id, title, minutes);
-        };
-        connect(m_link, &CompanyLink::changed, m_module, &EmployeeModule::refresh);
+        m_board->setEmployees(m_module->repository().loadEmployees());
         buildAssistant();
     }
+    suivre({"employes", "taches", "pointages"}, [this] {
+        m_module->refresh();
+        const QVector<Employee> people = m_module->repository().loadEmployees();
+        if (m_module->repository().error().isEmpty()) {
+            m_board->setEmployees(people);
+        }
+    });
     MorphOverlay::breathe();
     auto *tabs = m_module->findChild<QTabWidget *>("employeeTabs");
     tabs->tabBar()->hide();
@@ -109,26 +112,13 @@ void EmployeesPage::buildAttendance()
     page->addWidget(views, 1);
 }
 
-void EmployeesPage::buildSimulator(bool demo)
-{
-    auto *simulator = new CompanySimulator(
-        m_store, m_module->repository().loadEmployees(), this, QString(), demo, m_badges->holders());
-    connect(m_badges, &BadgePage::passed, simulator, &CompanySimulator::badge);
-    connect(m_module, &QObject::destroyed, simulator, &QObject::deleteLater);
-    auto *people = new QTimer(this);
-    people->start(15000);
-    connect(people, &QTimer::timeout, simulator, [this, simulator] {
-        const auto list = m_module->repository().loadEmployees();
-        if (m_module->repository().error().isEmpty()) {
-            simulator->setEmployees(list);
-        }
-    });
-}
-
 void EmployeesPage::buildAssistant()
 {
     auto *assistant = new AdminAssistant(m_store, m_module->repository(), this);
-    assistant->assignTask = m_board->assignHandler;
+    assistant->assignTask = [this](int id, const QString &title, int minutes) {
+        EmployeeRepository &people = m_module->repository();
+        return people.assign(id, title, people.findEmployee(id).specialty(), 0, minutes) ? QString() : people.error();
+    };
     assistant->reviewTask = [this](const WorkTask &task, bool accept, int rating, const QString &feedback) {
         return m_board->review(task, accept, rating, feedback);
     };
@@ -142,21 +132,40 @@ void EmployeesPage::buildAssistant()
 
 void EmployeesPage::watchCounters()
 {
-    for (const AccessEntry &entry : m_store.entries(200)) {
-        m_lastEntry = std::max(m_lastEntry, entry.id);
-    }
-    auto *timer = new QTimer(this);
-    timer->start(1000);
-    connect(timer, &QTimer::timeout, this, [this] {
-        for (const AccessEntry &entry : m_store.entriesAfter(m_lastEntry)) {
-            m_lastEntry = std::max(m_lastEntry, entry.id);
-            if (entry.kind == "REFUSE" && current() != Badges) {
+    connect(m_requests, &DemandesBoard::compte, this, [this](int waiting) {
+        emit sectionCounted(Requests, waiting);
+    });
+    const auto refusals = [this](bool count) {
+        int last = m_lastEntry;
+        for (const AccessEntry &entry : m_store.entries(200, QString(), EntryFilter::Refusals)) {
+            if (count && entry.id > m_lastEntry && current() != Badges) {
                 ++m_refusals;
             }
+            last = std::max(last, entry.id);
         }
+        m_lastEntry = last;
         emit sectionCounted(Badges, m_refusals);
+    };
+    const auto reviews = [this] {
         emit sectionCounted(Reviews, int(m_board->reviews().size()));
+    };
+    connect(&Api::instance(), &Api::change, this, [refusals, reviews](const QSet<QString> &subjects) {
+        if (subjects.contains("journal")) {
+            refusals(true);
+        }
+        if (subjects.contains("taches")) {
+            reviews();
+        }
     });
+    // Les compteurs partent après la création de la barre des sections.
+    QMetaObject::invokeMethod(
+        this,
+        [this, refusals, reviews] {
+            refusals(false);
+            reviews();
+            m_requests->relire();
+        },
+        Qt::QueuedConnection);
 }
 
 bool EmployeesPage::ready() const
@@ -175,8 +184,13 @@ void EmployeesPage::openSection(int index)
         Fx::switchPage(m_pages, 2);
         m_reviews->enter();
         break;
+    case Requests:
+        m_requests->relire();
+        Fx::switchPage(m_pages, 4);
+        break;
     case Badges:
         m_refusals = 0;
+        emit sectionCounted(Badges, 0);
         m_badges->enter();
         Fx::switchPage(m_pages, 3);
         break;
@@ -205,6 +219,7 @@ QString EmployeesPage::help() const
 {
     return QStringLiteral(
         "Employés : ajouter, modifier, supprimer, rechercher, filtrer, trier et exporter en PDF.\n\n"
+        "Demandes : congés, corrections d'heures et nouvelles tâches. Un refus doit être expliqué.\n\n"
         "Affectation : modèle de tâche, spécialité, durée, classement puis confirmation. Une surcharge est refusée. "
         "Terminer une tâche libère sa charge.\n\n"
         "Pointage : tous les passages en direct, au bureau et en ligne. « Heures travaillées » : arrivée, départ, "

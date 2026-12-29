@@ -17,8 +17,7 @@ class QDialog;
 class EmployeeDesk : public QMainWindow {
     Q_OBJECT
 public:
-    EmployeeDesk(ActivityStore &store, const Employee &employee, const QString &via = QStringLiteral("LIGNE"),
-        QWidget *parent = nullptr);
+    EmployeeDesk(ActivityStore &store, const Employee &employee, QWidget *parent = nullptr);
     bool ready() const
     {
         return m_session.id > 0;
@@ -30,9 +29,24 @@ public:
     void tick(const QDateTime &now, int idleSeconds);
     void finish(const QString &reason);
     void leaveByBadge();
-    void setBadge(const QString &uid, bool virtualBadge);
+    // Session fermée par le serveur : les totaux restent sur ce poste pour la prochaine ouverture.
+    void expel();
+    void setBadgeExit(bool on);
+    const DayStart &dayStart() const
+    {
+        return m_day;
+    }
+    const QVector<WorkTask> &tasks() const
+    {
+        return m_tasks;
+    }
     void showPage(int index);
     bool submitTask(const QString &note, const QString &file);
+    // Faux si la fin de journée attend encore d'être envoyée au serveur.
+    bool sent() const
+    {
+        return m_sent;
+    }
     int workToday() const
     {
         return m_baseWork + m_session.work;
@@ -62,6 +76,11 @@ private:
     void showSteps();
     void openSubmit();
     void addLog(const QString &text);
+    void note(const QString &text);
+    QJsonObject message() const;
+    void save();
+    void loadProfile();
+    void showProblem(const QString &text);
     void refresh();
     void flipTimes();
     TimeCard *timeCard();
@@ -76,7 +95,7 @@ private:
     QDateTime m_last;
     int m_baseWork = 0, m_basePause = 0;
     int m_sinceSave = 0, m_maxTask = -1;
-    bool m_paused = false, m_logout = false, m_leaving = false, m_finished = false, m_pauseWarned = false,
+    bool m_paused = false, m_logout = false, m_leaving = false, m_finished = false, m_sent = true, m_pauseWarned = false,
          m_elapsed = false;
     QLabel *m_title, *m_subtitle, *m_clock, *m_clockInfo, *m_state, *m_notice;
     QLabel *m_taskName, *m_taskInfo, *m_next, *m_nextInfo, *m_idle, *m_idleToday, *m_done;
@@ -94,6 +113,9 @@ private:
     int m_stepsFor = -1;
     ActivityLog *m_log;
     QDialog *m_badgeExit = nullptr;
-    QString m_badgeUid;
-    bool m_virtualBadge = false;
+    bool m_byBadge = false, m_saving = false, m_saveAgain = false;
+    double m_rating = 0;
+    DayStart m_day;
+    // Lignes de journal pas encore reçues par le serveur.
+    QVector<ActivityEvent> m_unsent;
 };

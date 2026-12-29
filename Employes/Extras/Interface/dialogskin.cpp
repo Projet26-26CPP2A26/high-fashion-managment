@@ -18,6 +18,8 @@
 #include <cmath>
 
 namespace {
+QList<QDialog *> dialogs;
+
 class Backdrop : public QWidget {
 public:
     explicit Backdrop(QWidget *window)
@@ -164,6 +166,33 @@ void DialogSkin::warn(QWidget *parent, const QString &title, const QString &text
     message(parent, LivingIcon::Alert, title, text, QStringLiteral("Compris"), QString());
 }
 
+bool DialogSkin::opened()
+{
+    return !dialogs.isEmpty() || QApplication::activeModalWidget();
+}
+
+void DialogSkin::closeAll()
+{
+    const QList<QDialog *> list = dialogs;
+    for (auto it = list.rbegin(); it != list.rend(); ++it) {
+        (*it)->reject();
+    }
+    if (QWidget *other = QApplication::activeModalWidget()) {
+        other->close();
+    }
+}
+
+void DialogSkin::refit(QDialog &dialog)
+{
+    if (dialog.layout()) {
+        dialog.layout()->activate();
+    }
+    dialog.adjustSize();
+    if (QWidget *owner = dialog.isWindow() ? nullptr : dialog.parentWidget()) {
+        dialog.move(owner->rect().center() - QPoint(dialog.width() / 2, dialog.height() / 2));
+    }
+}
+
 int DialogSkin::run(QDialog &dialog)
 {
     QWidget *owner = dialog.parentWidget() ? dialog.parentWidget()->window() : nullptr;
@@ -171,7 +200,10 @@ int DialogSkin::run(QDialog &dialog)
         owner = nullptr;
     }
     DialogSkin skin(&dialog, owner);
-    return dialog.exec();
+    dialogs.append(&dialog);
+    const int result = dialog.exec();
+    dialogs.removeOne(&dialog);
+    return result;
 }
 
 DialogSkin::DialogSkin(QDialog *dialog, QWidget *owner)

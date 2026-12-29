@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "taskspage.h"
 #include "dialogskin.h"
 #include "productiontable.h"
@@ -120,8 +121,13 @@ TasksPage::TasksPage(TaskStore *s, QWidget *parent) : QWidget(parent), store(s)
 
 void TasksPage::setTasks(const QVector<Task> &t)
 {
+    const int chosen = selectedId();
     tasks = t;
     model->setRows(t);
+    for (int row = 0; chosen && row < proxy->rowCount(); ++row) {
+        if (proxy->index(row, 0).data(ProductionTaskModel::TaskRole).value<Task>().id == chosen)
+            view->setCurrentIndex(proxy->index(row, 0));
+    }
     updateCount();
 }
 
@@ -159,8 +165,8 @@ void TasksPage::addTask()
         return;
     }
     t.order = real.last().id;
-    t.start = QDate::currentDate();
-    t.end = QDate::currentDate().addDays(7);
+    t.start = Horloge::aujourdhui();
+    t.end = Horloge::aujourdhui().addDays(7);
     TaskDialog d(this, "Nouvelle tâche", t, store->people(), tasks, real);
     while (DialogSkin::run(d) == QDialog::Accepted) {
         Task n = d.result();

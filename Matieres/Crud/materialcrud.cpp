@@ -106,6 +106,7 @@ void MaterialsPage::edit(int id)
         }
     }
     editingId = id;
+    editingVersion = m.version();
     ui->idEdit->setText(id ? QString::number(id) : QStringLiteral("Attribué à l’enregistrement"));
     ui->nameEdit->setText(m.name());
     ui->typeEdit->setCurrentText(id ? m.type() : QStringLiteral("Tissu"));
@@ -129,6 +130,7 @@ void MaterialsPage::save()
 {
     Material m;
     m.setId(editingId);
+    m.setVersion(editingVersion);
     m.setName(ui->nameEdit->text());
     m.setType(ui->typeEdit->currentText());
     m.setColor(ui->colorEdit->text());

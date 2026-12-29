@@ -4,7 +4,7 @@
 class ActivityBoard;
 class ActivityStore;
 class BadgePage;
-class CompanyLink;
+class DemandesBoard;
 class EmployeeModule;
 class QStackedWidget;
 class ReviewBoard;
@@ -12,9 +12,9 @@ class ReviewBoard;
 class EmployeesPage : public ModulePage {
     Q_OBJECT
 public:
-    enum Tab { Dashboard, Reviews, People, Assignments, Attendances, Badges, Statistics };
+    enum Tab { Dashboard, Reviews, Requests, People, Assignments, Attendances, Badges, Statistics };
 
-    explicit EmployeesPage(ActivityStore &store, bool demo = false, QWidget *parent = nullptr);
+    explicit EmployeesPage(ActivityStore &store, QWidget *parent = nullptr);
     bool ready() const;
     void openSection(int index) override;
     void search(const QString &text) override;
@@ -23,7 +23,6 @@ public:
 
 private:
     void buildAttendance();
-    void buildSimulator(bool demo);
     void buildAssistant();
     void watchCounters();
 
@@ -32,7 +31,7 @@ private:
     ActivityBoard *m_board;
     ReviewBoard *m_reviews;
     BadgePage *m_badges;
-    CompanyLink *m_link = nullptr;
+    DemandesBoard *m_requests;
     QStackedWidget *m_pages;
     int m_lastEntry = 0, m_refusals = 0;
 };

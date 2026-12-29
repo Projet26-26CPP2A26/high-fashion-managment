@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "orderspage.h"
 #include "UiAnimations.h"
 #include "badgelink.h"
@@ -63,6 +64,8 @@ OrdersPage::OrdersPage(QWidget *parent)
 
     TablePolish::apply(this);
     refreshAll();
+    suivre({"commandes", "clients", "matieres"}, [this] { refreshAll(); });
+    suivre({"environnement"}, [this] { refreshEnv(true); });
 }
 
 void OrdersPage::openSection(int index)
@@ -215,7 +218,7 @@ void OrdersPage::traiterReleve(const QString &payload)
     m_releveValide = true;
 
     bool enregistre = false;
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now = Horloge::maintenant();
     if (!m_envLastSave.isValid() || m_envLastSave.secsTo(now) >= 60) {
         if (r.ajouter()) {
             m_envLastSave = now;
@@ -325,7 +328,7 @@ void OrdersPage::refreshDashboard()
 
     QStringList labels;
     QVector<double> values;
-    const QDate firstOfMonth(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    const QDate firstOfMonth(Horloge::aujourdhui().year(), Horloge::aujourdhui().month(), 1);
     for (int i = 5; i >= 0; --i) {
         const QDate m = firstOfMonth.addMonths(-i);
         labels << fr.toString(m, QStringLiteral("MMM")).remove('.');
@@ -381,6 +384,7 @@ void OrdersPage::refreshCommandes()
     const QVector<AtelierOrder> cmds = AtelierOrder::afficher();
     const QSet<int> surch = AtelierOrder::surcharges(cmds);
 
+    const int garde = OrderUi::selectedId(m_cmdTable);
     m_cmdTable->setSortingEnabled(false);
     m_cmdTable->setRowCount(0);
     for (const AtelierOrder &c : cmds) {
@@ -395,7 +399,7 @@ void OrdersPage::refreshCommandes()
         OrderUi::setKeyCell(m_cmdTable, r, 5, OrderUi::fmtMoneyAuto(c.acompte()), c.acompte());
         OrderUi::setKeyCell(m_cmdTable, r, 6, c.livraison().toString(QStringLiteral("dd/MM/yy")), c.livraison().toJulianDay());
         OrderUi::setKeyCell(m_cmdTable, r, 7, c.statut(), AtelierOrder::statuts().indexOf(c.statut()));
-        auto *it = OrderUi::setKeyCell(m_cmdTable, r, 8, s.texte(), s.niveau() * 1000 - QDate::currentDate().daysTo(c.livraison()));
+        auto *it = OrderUi::setKeyCell(m_cmdTable, r, 8, s.texte(), s.niveau() * 1000 - Horloge::aujourdhui().daysTo(c.livraison()));
         it->setForeground(s.couleur());
         QFont f = it->font();
         f.setBold(true);
@@ -403,6 +407,9 @@ void OrdersPage::refreshCommandes()
         OrderUi::tintRow(m_cmdTable, r, s.couleur());
     }
     m_cmdTable->setSortingEnabled(true);
+    for (int r = 0; r < m_cmdTable->rowCount(); ++r)
+        if (m_cmdTable->item(r, 0)->data(Qt::UserRole).toInt() == garde)
+            m_cmdTable->selectRow(r);
     applyCommandeFilter();
 }
 
@@ -500,7 +507,7 @@ void OrdersPage::exportCommandesPdf()
     html += QStringLiteral("<h2 style=\"color:#8a6d2b; margin-bottom:0;\">Liste des commandes</h2>"
                            "<p style=\"color:#777;\">Édité le %1</p>"
                            "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"5\" style=\"font-size:8.5pt;\">")
-                .arg(QDate::currentDate().toString(QStringLiteral("dd/MM/yyyy")));
+                .arg(Horloge::aujourdhui().toString(QStringLiteral("dd/MM/yyyy")));
     html += OrderUi::pdfHeaderRow();
     const int cols = m_cmdTable->columnCount();
     for (int c = 0; c < cols; ++c)
@@ -529,5 +536,5 @@ void OrdersPage::exportCommandesPdf()
                 .arg(count).arg(OrderUi::fmtMoney(total), OrderUi::fmtMoney(acomptes), OrderUi::fmtMoney(total - acomptes));
     html += QStringLiteral("</body></html>");
 
-    OrderUi::exportPdf(this, html, QStringLiteral("AUREA_commandes_%1.pdf").arg(QDate::currentDate().toString(QStringLiteral("yyyyMMdd"))), true);
+    OrderUi::exportPdf(this, html, QStringLiteral("AUREA_commandes_%1.pdf").arg(Horloge::aujourdhui().toString(QStringLiteral("yyyyMMdd"))), true);
 }

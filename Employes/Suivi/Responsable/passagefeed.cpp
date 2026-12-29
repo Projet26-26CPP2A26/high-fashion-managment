@@ -1,6 +1,7 @@
 #include "passagefeed.h"
 #include "UiAnimations.h"
 #include "icons.h"
+#include "horloge.h"
 #include <QButtonGroup>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -60,7 +61,7 @@ QString kindShort(const QString &kind)
 
 QString ago(const QDateTime &at)
 {
-    const qint64 s = at.secsTo(QDateTime::currentDateTime());
+    const qint64 s = at.secsTo(Horloge::maintenant());
     if (s < 15) {
         return QStringLiteral("à l'instant");
     }
@@ -70,7 +71,7 @@ QString ago(const QDateTime &at)
     if (s < 3600) {
         return QStringLiteral("il y a %1 min").arg(s / 60);
     }
-    if (at.date() == QDate::currentDate()) {
+    if (at.date() == Horloge::aujourdhui()) {
         return QStringLiteral("il y a %1 h").arg(s / 3600);
     }
     return at.toString("dd/MM");
@@ -347,7 +348,7 @@ void PassageList::paintDetails(QPainter &p, const QRectF &box, double alpha) con
         QStringLiteral("Statut")};
     const QStringList values = {m_day.login.toString("HH:mm"),
         m_day.ended() ? m_day.logout.toString("HH:mm")
-                      : QDateTime::currentDateTime()
+                      : Horloge::maintenant()
                             .addSecs(left + std::max(0, WorkRules::Pause - m_day.pause))
                             .toString("HH:mm"),
         hm(left), state};
@@ -485,7 +486,7 @@ void PassageFeed::countPresent()
 {
     QSet<QString> seen;
     int office = 0, online = 0;
-    for (const WorkSession &s : m_store.sessions(QDate::currentDate())) {
+    for (const WorkSession &s : m_store.sessions(Horloge::aujourdhui())) {
         if (seen.contains(s.name)) {
             continue;
         }

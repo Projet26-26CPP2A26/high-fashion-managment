@@ -1,3 +1,4 @@
+#include "horloge.h"
 #include "mesuredialog.h"
 #include <QDateEdit>
 #include <QDialogButtonBox>
@@ -16,7 +17,7 @@ MesureDialog::MesureDialog(QWidget *parent, const Client::Mesure &m) : QDialog(p
     date = new QDateEdit(QDate::fromString(m.date.left(10), Qt::ISODate));
     date->setCalendarPopup(true);
     date->setDisplayFormat("dd/MM/yyyy");
-    date->setMaximumDate(QDate::currentDate());
+    date->setMaximumDate(Horloge::aujourdhui());
 
     auto *form = new QFormLayout;
     form->setVerticalSpacing(12);
