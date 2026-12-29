@@ -8,28 +8,27 @@
 
 QString MaterialsPage::pdfPath(const QString &suggestion)
 {
-    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Enregistrer le document PDF"), suggestion,
-                                                QStringLiteral("Document PDF (*.pdf)"));
-    if (!path.isEmpty() && !path.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive))
-        path += QStringLiteral(".pdf");
+    QString path = QFileDialog::getSaveFileName(this, QString("Enregistrer le document PDF"), suggestion,
+                                                QString("Document PDF (*.pdf)"));
+    if (!path.isEmpty() && !path.endsWith(QString(".pdf"), Qt::CaseInsensitive))
+        path += QString(".pdf");
     return path;
 }
 
 void MaterialsPage::exportInventory()
 {
-    const QString path = pdfPath(QStringLiteral("AUREA-inventaire.pdf"));
+    const QString path = pdfPath(QString("AUREA-inventaire.pdf"));
     if (path.isEmpty())
         return;
-    QString scope =
-        QStringLiteral("Filtres : %1 · %2").arg(ui->typeFilter->currentText(), ui->stockFilter->currentText());
+    QString scope = QString("Filtres : %1 · %2").arg(ui->typeFilter->currentText(), ui->stockFilter->currentText());
     if (!ui->searchEdit->text().trimmed().isEmpty())
-        scope += QStringLiteral(" · Recherche : ") + ui->searchEdit->text().trimmed();
+        scope += QString(" · Recherche : ") + ui->searchEdit->text().trimmed();
     QString error;
     if (!StockReports::writePdf(path, StockReports::inventoryHtml(filteredMaterials(), scope), &error, true)) {
         failure(error);
         return;
     }
-    notify(QStringLiteral("Inventaire exporté : ") + path);
+    notify(QString("Inventaire exporté : ") + path);
 }
 
 void MaterialsPage::updateStats()
@@ -53,7 +52,7 @@ void MaterialsPage::updateStats()
 
 void MaterialsPage::exportStats()
 {
-    const QString path = pdfPath(QStringLiteral("AUREA-statistiques.pdf"));
+    const QString path = pdfPath(QString("AUREA-statistiques.pdf"));
     if (path.isEmpty())
         return;
     QString error;
@@ -61,5 +60,5 @@ void MaterialsPage::exportStats()
         failure(error);
         return;
     }
-    notify(QStringLiteral("Statistiques exportées : ") + path);
+    notify(QString("Statistiques exportées : ") + path);
 }

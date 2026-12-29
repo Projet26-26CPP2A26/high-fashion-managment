@@ -12,13 +12,10 @@
 #include "materialui.h"
 #include "stockreports.h"
 #include "ui_materialspage.h"
-#include <QDesktopServices>
 #include <QShortcut>
 #include <QTableWidget>
 #include <QTimer>
-#include <QUrl>
 #include <QVariantAnimation>
-#include <algorithm>
 #include <cmath>
 
 MaterialsPage::MaterialsPage(QWidget *parent)
@@ -40,29 +37,15 @@ MaterialsPage::MaterialsPage(QWidget *parent)
 {
     ui->setupUi(this);
     chart = new ChartAnimation(ui->chartLabel);
-    borne = new BornePage;
-    borne->ask = [this](const QString &message) { return arduinoAnswer(message); };
-    ui->pages->addWidget(borne);
     qrAnimation = new QrAnimation(ui->qrImage);
-    const QList<QLabel *> cardLabels = {ui->referencesIcon, ui->alertsIcon, ui->valueIcon, ui->suppliersIcon};
-    const QList<Icons::Kind> cardIcons = {Icons::Grid, Icons::Alert, Icons::Chart, Icons::People};
-    for (int i = 0; i < cardLabels.size(); ++i)
-        cardLabels[i]->setPixmap(Icons::pixmap(cardIcons[i], QColor("#c9b27c"), 18));
-    ui->chartLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
-    ui->qrImage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    ui->nameEdit->setMaxLength(120);
-    ui->supplierEdit->setMaxLength(120);
-    ui->colorEdit->setMaxLength(60);
-    ui->lotEdit->setMaxLength(80);
-    connectActions();
-    connectBoard();
-    for (QTableWidget *table : findChildren<QTableWidget *>())
-        new TableAnimation(table);
-    for (QFrame *card : {ui->referencesCard, ui->alertsCard, ui->valueCard, ui->suppliersCard})
-        new CardGlow(card);
+    buildTables();
+    connectInventory();
+    connectOrders();
+    connectQr();
+    connectShortcuts();
+    buildArduino();
+    buildAnimations();
     buildForm();
-    orderGuide = new OrderAnimation;
-    ui->alertIntroLayout->addWidget(orderGuide);
     refresh();
     showPage(0);
 }
@@ -74,108 +57,110 @@ MaterialsPage::~MaterialsPage()
     delete ui;
 }
 
-void MaterialsPage::connectActions()
+void MaterialsPage::buildTables()
 {
+    const QList<QLabel *> cardLabels = {ui->referencesIcon, ui->alertsIcon, ui->valueIcon, ui->suppliersIcon};
+    const QList<Icons::Kind> cardIcons = {Icons::Grid, Icons::Alert, Icons::Chart, Icons::People};
+    for (int i = 0; i < cardLabels.size(); ++i)
+        cardLabels[i]->setPixmap(Icons::pixmap(cardIcons[i], QColor("#c9b27c"), 18));
+    ui->chartLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    ui->qrImage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    ui->nameEdit->setMaxLength(120);
+    ui->supplierEdit->setMaxLength(120);
+    ui->colorEdit->setMaxLength(60);
+    ui->lotEdit->setMaxLength(80);
     StockUi::configure(ui->materialsTable, {174, 84, 84, 60, 56, 60, 94, 158, 105, 115});
     StockUi::configure(ui->alertsTable, {200, 190, 75, 75, 75, 80, 120, 120});
     StockUi::configure(ui->statsTable, {250, 180, 180, 200});
+}
+
+void MaterialsPage::connectInventory()
+{
     connect(ui->newMaterialButton, &QPushButton::clicked, this, [this] { edit(); });
-    connect(ui->searchEdit, &QLineEdit::textChanged, this, [this] { updateInventory(); });
-    connect(ui->typeFilter, &QComboBox::currentIndexChanged, this, [this] { updateInventory(); });
-    connect(ui->stockFilter, &QComboBox::currentIndexChanged, this, [this] { updateInventory(); });
-    connect(ui->sortCombo, &QComboBox::currentIndexChanged, this, [this] { updateInventory(); });
-    connect(ui->editButton, &QPushButton::clicked, this, [this] {
-        const auto id = selectedId(ui->materialsTable);
-        if (id)
-            edit(id);
-    });
-    connect(ui->materialsTable, &QTableWidget::cellDoubleClicked, this, [this] {
-        const auto id = selectedId(ui->materialsTable);
-        if (id)
-            edit(id);
-    });
+    connect(ui->searchEdit, &QLineEdit::textChanged, this, &MaterialsPage::updateInventory);
+    connect(ui->typeFilter, &QComboBox::currentIndexChanged, this, &MaterialsPage::updateInventory);
+    connect(ui->stockFilter, &QComboBox::currentIndexChanged, this, &MaterialsPage::updateInventory);
+    connect(ui->sortCombo, &QComboBox::currentIndexChanged, this, &MaterialsPage::updateInventory);
+    connect(ui->editButton, &QPushButton::clicked, this, &MaterialsPage::editSelected);
+    connect(ui->materialsTable, &QTableWidget::cellDoubleClicked, this, &MaterialsPage::editSelected);
     connect(ui->deleteButton, &QPushButton::clicked, this, &MaterialsPage::removeSelected);
     connect(ui->stockButton, &QPushButton::clicked, this, [this] { changeStock(selectedId(ui->materialsTable)); });
-    connect(ui->openQrButton, &QPushButton::clicked, this, [this] {
-        const auto id = selectedId(ui->materialsTable);
-        if (id) {
-            selectQrLot(id);
-            showPage(3);
-        }
-    });
-    connect(ui->materialsTable, &QTableWidget::itemSelectionChanged, this, [this] {
-        const int id = selectedId(ui->materialsTable);
-        const bool enabled = id != 0;
-        for (auto *b : {ui->editButton, ui->deleteButton, ui->stockButton, ui->openQrButton})
-            b->setEnabled(enabled);
-        const Material m = repo.findMaterial(id);
-        ui->selectionLabel->setText(m.id() ? QStringLiteral("ID %1 · Lot %2").arg(m.id()).arg(m.lot())
-                                           : QStringLiteral("Sélectionnez une matière pour agir."));
-    });
+    connect(ui->openQrButton, &QPushButton::clicked, this, &MaterialsPage::openSelectedQr);
+    connect(ui->materialsTable, &QTableWidget::itemSelectionChanged, this, &MaterialsPage::materialSelected);
     connect(ui->saveButton, &QPushButton::clicked, this, &MaterialsPage::save);
     connect(ui->cancelButton, &QPushButton::clicked, this, [this] { showPage(0); });
     connect(ui->exportButton, &QPushButton::clicked, this, &MaterialsPage::exportInventory);
-    connect(ui->purchaseOrderButton, &QPushButton::clicked, this, &MaterialsPage::purchaseOrder);
-    connect(ui->orderAllButton, &QPushButton::clicked, this, &MaterialsPage::orderAll);
-    connect(ui->receiveButton, &QPushButton::clicked, this, [this] { changeStock(selectedId(ui->alertsTable), true); });
-    connect(ui->alertsTable, &QTableWidget::itemSelectionChanged, this, [this] {
-        const Material m = repo.findMaterial(selectedId(ui->alertsTable));
-        const bool enabled = m.id() != 0;
-        ui->purchaseOrderButton->setEnabled(enabled);
-        ui->receiveButton->setEnabled(enabled);
-        ui->reorderQuantity->setEnabled(enabled);
-        ui->reorderQuantity->setDecimals(
-            (m.unit() == QStringLiteral("pièce") || m.unit() == QStringLiteral("bobine")) ? 0 : 2);
-        ui->reorderQuantity->setSuffix(enabled ? " " + m.unit() : QString());
-        ui->reorderQuantity->setValue(ordered.value(m.id(), m.toOrder()));
-        showOrderStep();
-    });
-    connect(ui->reorderQuantity, &QDoubleSpinBox::valueChanged, this, &MaterialsPage::showOrderStep);
-    connect(ui->lotCombo, &QComboBox::currentIndexChanged, this, [this] { updateLot(); });
-    connect(ui->refreshQrButton, &QPushButton::clicked, this, [this] { updateLot(); });
-    connect(ui->openPhonePageButton, &QPushButton::clicked, this, [this] {
-        if (!currentQrText.isEmpty())
-            QDesktopServices::openUrl(QUrl(currentQrText));
-    });
-    connect(ui->findLotButton, &QPushButton::clicked, this, [this] { scanCode(ui->scanEdit->text()); });
-    connect(ui->scanEdit, &QLineEdit::returnPressed, this, [this] { scanCode(ui->scanEdit->text()); });
-    connect(ui->scanImageButton, &QPushButton::clicked, this, &MaterialsPage::scanImage);
-    connect(ui->consumeButton, &QPushButton::clicked, this, &MaterialsPage::consume);
-    connect(ui->saveQrButton, &QPushButton::clicked, this, &MaterialsPage::saveQr);
-    connect(ui->printLabelButton, &QPushButton::clicked, this, &MaterialsPage::printLabel);
-    connect(ui->statsPdfButton, &QPushButton::clicked, this, &MaterialsPage::exportStats);
-    connect(new QShortcut(QKeySequence::New, this), &QShortcut::activated, this, [this] { edit(); });
-    connect(new QShortcut(QKeySequence::Find, this), &QShortcut::activated, this, [this] {
-        showPage(0);
-        ui->searchEdit->setFocus();
-    });
-    connect(new QShortcut(QKeySequence::Save, this), &QShortcut::activated, this, [this] {
-        if (ui->pages->currentIndex() == 1)
-            save();
-    });
 }
 
-void MaterialsPage::connectBoard()
+void MaterialsPage::connectShortcuts()
 {
+    connect(ui->statsPdfButton, &QPushButton::clicked, this, &MaterialsPage::exportStats);
+    connect(new QShortcut(QKeySequence::New, this), &QShortcut::activated, this, [this] { edit(); });
+    connect(new QShortcut(QKeySequence::Find, this), &QShortcut::activated, this, &MaterialsPage::goToSearch);
+    connect(new QShortcut(QKeySequence::Save, this), &QShortcut::activated, this, &MaterialsPage::saveShortcut);
+}
+
+void MaterialsPage::buildArduino()
+{
+    borne = new BornePage;
+    connect(borne, &BornePage::request, this, &MaterialsPage::answerBorne);
+    ui->pages->addWidget(borne);
     connect(A.getserial(), &QSerialPort::readyRead, this, &MaterialsPage::readArduino);
-    connect(A.getserial(), &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError e) {
-        if (e == QSerialPort::ResourceError)
-            QTimer::singleShot(0, this, [this] {
-                A.close_arduino();
-                connectArduino();
-            });
-    });
+    connect(A.getserial(), &QSerialPort::errorOccurred, this, &MaterialsPage::arduinoError);
     connect(A.getsimulator(), &QTcpSocket::readyRead, this, &MaterialsPage::readArduino);
-    connect(A.getsimulator(), &QTcpSocket::connected, this, [this] {
-        arduinoData.clear();
-        setArduinoState(true, QStringLiteral("Arduino simulé connecté (Wokwi)"));
-    });
-    connect(A.getsimulator(), &QTcpSocket::disconnected, this, [this] {
-        arduinoData.clear();
-        setArduinoState(false, QStringLiteral("Arduino non connecté"));
-    });
+    connect(A.getsimulator(), &QTcpSocket::connected, this, &MaterialsPage::simulatorConnected);
+    connect(A.getsimulator(), &QTcpSocket::disconnected, this, &MaterialsPage::simulatorDisconnected);
     arduinoTimer = new QTimer(this);
     connect(arduinoTimer, &QTimer::timeout, this, &MaterialsPage::connectArduino);
+}
+
+void MaterialsPage::buildAnimations()
+{
+    for (QTableWidget *table : findChildren<QTableWidget *>())
+        new TableAnimation(table);
+    for (QFrame *card : {ui->referencesCard, ui->alertsCard, ui->valueCard, ui->suppliersCard})
+        new CardGlow(card);
+    orderGuide = new OrderAnimation;
+    ui->alertIntroLayout->addWidget(orderGuide);
+}
+
+void MaterialsPage::editSelected()
+{
+    const auto id = selectedId(ui->materialsTable);
+    if (id)
+        edit(id);
+}
+
+void MaterialsPage::openSelectedQr()
+{
+    const auto id = selectedId(ui->materialsTable);
+    if (id) {
+        selectQrLot(id);
+        showPage(3);
+    }
+}
+
+void MaterialsPage::materialSelected()
+{
+    const int id = selectedId(ui->materialsTable);
+    const bool enabled = id != 0;
+    for (auto *b : {ui->editButton, ui->deleteButton, ui->stockButton, ui->openQrButton})
+        b->setEnabled(enabled);
+    const Material m = repo.findMaterial(id);
+    ui->selectionLabel->setText(m.id() ? QString("ID %1 · Lot %2").arg(m.id()).arg(m.lot())
+                                       : QString("Sélectionnez une matière pour agir."));
+}
+
+void MaterialsPage::goToSearch()
+{
+    showPage(0);
+    ui->searchEdit->setFocus();
+}
+
+void MaterialsPage::saveShortcut()
+{
+    if (ui->pages->currentIndex() == 1)
+        save();
 }
 
 void MaterialsPage::openSection(int index)
@@ -252,7 +237,7 @@ void MaterialsPage::showPage(int index)
     });
 }
 
-void MaterialsPage::count(QLabel *label, double value, const std::function<QString(double)> &format)
+void MaterialsPage::count(QLabel *label, double value, bool money)
 {
     const double from = label->property("shown").toDouble();
     label->setProperty("shown", value);
@@ -261,8 +246,10 @@ void MaterialsPage::count(QLabel *label, double value, const std::function<QStri
     animation->setStartValue(from);
     animation->setEndValue(value);
     animation->setEasingCurve(QEasingCurve::OutCubic);
-    connect(animation, &QVariantAnimation::valueChanged, label,
-            [label, format](const QVariant &v) { label->setText(format(v.toDouble())); });
+    connect(animation, &QVariantAnimation::valueChanged, label, [label, money](const QVariant &v) {
+        const double shown = v.toDouble();
+        label->setText(money ? StockReports::money(shown) : QString::number(std::lround(shown)));
+    });
     animation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
@@ -270,19 +257,17 @@ void MaterialsPage::buildForm()
 {
     form = new FormAnimation;
     ui->formCardLayout->insertWidget(ui->formCardLayout->indexOf(ui->validationLabel), form);
-    const auto text = [](QLineEdit *e) { return [e] { return !e->text().trimmed().isEmpty(); }; };
-    const auto value = [](QDoubleSpinBox *s) { return [s] { return s->value() > 0; }; };
     QVector<FieldGlow *> fields;
     for (QLineEdit *e : {ui->nameEdit, ui->lotEdit, ui->colorEdit, ui->supplierEdit}) {
-        fields.append(new FieldGlow(e, text(e)));
+        fields.append(new FieldGlow(e));
         connect(e, &QLineEdit::textChanged, this, &MaterialsPage::previewForm);
     }
     for (QDoubleSpinBox *s : {ui->quantityEdit, ui->minimumEdit, ui->priceEdit}) {
-        fields.append(new FieldGlow(s, value(s)));
+        fields.append(new FieldGlow(s));
         connect(s, &QDoubleSpinBox::valueChanged, this, &MaterialsPage::previewForm);
     }
     for (QComboBox *c : {ui->typeEdit, ui->unitEdit}) {
-        fields.append(new FieldGlow(c, [c] { return !c->currentText().isEmpty(); }));
+        fields.append(new FieldGlow(c));
         connect(c, &QComboBox::currentTextChanged, this, &MaterialsPage::previewForm);
     }
     form->setFields(fields);
@@ -329,7 +314,7 @@ void MaterialsPage::enterPage(int index)
         if (auto *t = dynamic_cast<TableAnimation *>(ui->alertsTable->itemDelegate()))
             t->replay();
     if (index == 0 || index == 2)
-        QTimer::singleShot(260, this, [this] { showMetrics(); });
+        QTimer::singleShot(260, this, &MaterialsPage::showMetrics);
 }
 
 void MaterialsPage::showMetrics()
@@ -342,11 +327,10 @@ void MaterialsPage::showMetrics()
         value += m.quantity() * m.price();
         suppliers.insert(m.supplier().toCaseFolded());
     }
-    const auto whole = [](double v) { return QString::number(std::lround(v)); };
-    count(ui->referencesValue, materials.size(), whole);
-    count(ui->alertsValue, low, whole);
-    count(ui->valueValue, value, [](double v) { return StockReports::money(v); });
-    count(ui->suppliersValue, suppliers.size(), whole);
+    count(ui->referencesValue, materials.size(), false);
+    count(ui->alertsValue, low, false);
+    count(ui->valueValue, value, true);
+    count(ui->suppliersValue, suppliers.size(), false);
 }
 
 void MaterialsPage::refresh()
@@ -356,68 +340,20 @@ void MaterialsPage::refresh()
         failure(repo.error());
         return;
     }
-    int low = 0;
-    for (const auto &m : materials)
-        low += m.low();
     showMetrics();
     borne->setMaterials(materials);
     updateInventory();
-    QVector<Material> lowList, newLow;
-    QSet<int> ids;
-    for (const auto &m : materials)
-        if (m.low()) {
-            lowList.append(m);
-            ids.insert(m.id());
-            if (!lowIds.contains(m.id()))
-                newLow.append(m);
-        }
-    lowIds = ids;
-    emit sectionCounted(2, low);
-    std::stable_sort(lowList.begin(), lowList.end(), [](const Material &a, const Material &b) {
-        return a.quantity() / a.minimum() < b.quantity() / b.minimum();
-    });
-    const int keptAlert = selectedId(ui->alertsTable);
-    ui->alertsTable->setRowCount(0);
-    for (const auto &m : lowList) {
-        const int row = ui->alertsTable->rowCount();
-        ui->alertsTable->insertRow(row);
-        const QStringList vals = {m.name(),
-                                  m.supplier(),
-                                  StockReports::quantity(m.quantity()),
-                                  StockReports::quantity(m.minimum()),
-                                  m.unit(),
-                                  StockReports::quantity(m.minimum() - m.quantity()),
-                                  m.lot(),
-                                  ordered.contains(m.id()) ? QStringLiteral("Commandé") : StockUi::state(m)};
-        for (int c = 0; c < vals.size(); ++c)
-            ui->alertsTable->setItem(row, c, StockUi::cell(vals[c], m.id()));
-        ui->alertsTable->item(row, 0)->setForeground(QColor(m.quantity() == 0 ? "#e8a9b0" : "#e2cf9f"));
-    }
-    const bool haveAlerts = ui->alertsTable->rowCount() > 0;
-    ui->purchaseOrderButton->setEnabled(haveAlerts);
-    ui->orderAllButton->setEnabled(haveAlerts);
-    ui->receiveButton->setEnabled(haveAlerts);
-    ui->reorderQuantity->setEnabled(haveAlerts);
-    if (haveAlerts) {
-        int row = 0;
-        for (int i = 0; i < ui->alertsTable->rowCount(); ++i)
-            if (ui->alertsTable->item(i, 0)->data(Qt::UserRole).toInt() == keptAlert)
-                row = i;
-        ui->alertsTable->selectRow(row);
-    }
-    showOrderStep();
+    refreshAlerts();
     const int lotId = ui->lotCombo->currentData().toInt();
     ui->lotCombo->blockSignals(true);
     ui->lotCombo->clear();
     for (const auto &m : materials)
-        ui->lotCombo->addItem(m.lot() + QStringLiteral(" — ") + m.name(), m.id());
+        ui->lotCombo->addItem(m.lot() + QString(" — ") + m.name(), m.id());
     if (materials.isEmpty())
-        ui->lotCombo->addItem(QStringLiteral("Aucun lot enregistré"), 0);
+        ui->lotCombo->addItem(QString("Aucun lot enregistré"), 0);
     int position = ui->lotCombo->findData(lotId);
     ui->lotCombo->setCurrentIndex(position >= 0 ? position : 0);
     ui->lotCombo->blockSignals(false);
     updateLot();
     updateStats();
-    if (!newLow.isEmpty())
-        QTimer::singleShot(600, this, [this, newLow] { showAlert(newLow); });
 }

@@ -3,6 +3,7 @@
 #include <QEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <cmath>
 
 void PopIn::play(QWidget *target, int delay)
 {
