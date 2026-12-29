@@ -4,6 +4,8 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <cmath>
+#include <algorithm>
 
 LivingLogo::LivingLogo(QLabel *logo) : QWidget(logo), m_logo(logo)
 {

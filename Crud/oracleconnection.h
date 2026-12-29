@@ -1,4 +1,6 @@
-#pragma once
+#ifndef ORACLECONNECTION_H
+#define ORACLECONNECTION_H
+
 #include <QString>
 
 class OracleConnection
@@ -14,3 +16,5 @@ private:
     OracleConnection();
     QString message;
 };
+
+#endif

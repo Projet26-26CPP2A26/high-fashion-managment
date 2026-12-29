@@ -1,4 +1,6 @@
-#pragma once
+#ifndef TRANSITIONANIMATION_H
+#define TRANSITIONANIMATION_H
+
 #include <QElapsedTimer>
 #include <QPixmap>
 #include <QPointer>
@@ -19,7 +21,9 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent *) override;
+
     void mousePressEvent(QMouseEvent *) override { finish(); }
+
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
@@ -32,3 +36,5 @@ private:
     QTimer m_timer;
     bool m_done = false;
 };
+
+#endif

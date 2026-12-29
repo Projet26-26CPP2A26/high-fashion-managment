@@ -1,4 +1,6 @@
-#pragma once
+#ifndef UIHELPERS_H
+#define UIHELPERS_H
+
 #include "dialogskin.h"
 #include "materialrepository.h"
 #include <QAbstractItemView>
@@ -14,6 +16,7 @@ inline QTableWidgetItem *cell(const QString &text, int id = 0)
     item->setData(Qt::UserRole, id);
     return item;
 }
+
 inline QTableWidgetItem *number(double value, int id = 0)
 {
     auto *item = new QTableWidgetItem;
@@ -22,6 +25,7 @@ inline QTableWidgetItem *number(double value, int id = 0)
     item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
     return item;
 }
+
 inline void configure(QTableWidget *table, const QList<int> &widths)
 {
     table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -35,13 +39,15 @@ inline void configure(QTableWidget *table, const QList<int> &widths)
     table->horizontalHeader()->setStretchLastSection(true);
     table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
 }
+
 inline bool confirm(QWidget *parent, const QString &title, const QString &text)
 {
     return DialogSkin::ask(parent, title, text);
 }
+
 inline QString state(const Material &m)
 {
-    return m.quantity() == 0 ? QStringLiteral("Rupture")
-           : m.low()         ? QStringLiteral("À commander")
-                             : QStringLiteral("Disponible");
+    return m.quantity() == 0 ? QString("Rupture") : m.low() ? QString("À commander") : QString("Disponible");
 }
+
+#endif

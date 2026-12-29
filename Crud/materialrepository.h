@@ -1,4 +1,6 @@
-#pragma once
+#ifndef MATERIALREPOSITORY_H
+#define MATERIALREPOSITORY_H
+
 #include "material.h"
 #include <QString>
 #include <QVector>
@@ -25,3 +27,5 @@ private:
 
     QString m_error;
 };
+
+#endif

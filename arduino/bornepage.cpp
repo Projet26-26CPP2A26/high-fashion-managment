@@ -1,4 +1,5 @@
 #include "bornepage.h"
+#include "AnimationSpeed.h"
 #include "ConnectionAnimation.h"
 #include "sound.h"
 #include "uihelpers.h"
@@ -11,6 +12,7 @@
 #include <QTime>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <cmath>
 
 LcdScreen::LcdScreen(QWidget *parent) : QWidget(parent)
 {
@@ -65,9 +67,7 @@ void LcdScreen::paintEvent(QPaintEvent *)
                m_bottom.left(shown));
 }
 
-namespace
-{
-QFrame *card(QLayout *content)
+static QFrame *card(QLayout *content)
 {
     auto *frame = new QFrame;
     frame->setProperty("card", true);
@@ -75,13 +75,13 @@ QFrame *card(QLayout *content)
     frame->setLayout(content);
     return frame;
 }
-QLabel *text(const QString &value, const char *role)
+
+static QLabel *text(const QString &value, const char *role)
 {
     auto *label = new QLabel(value);
     label->setProperty(role, true);
     label->setWordWrap(true);
     return label;
-}
 }
 
 BornePage::BornePage(QWidget *parent) : QWidget(parent)
@@ -92,7 +92,7 @@ BornePage::BornePage(QWidget *parent) : QWidget(parent)
 
     auto *left = new QVBoxLayout;
     left->setSpacing(12);
-    left->addWidget(text(QStringLiteral("Borne virtuelle"), "section"));
+    left->addWidget(text(QString("Borne virtuelle"), "section"));
     m_pick = new QComboBox;
     left->addWidget(m_pick);
     connect(m_pick, &QComboBox::activated, this, [this] {
@@ -115,12 +115,12 @@ BornePage::BornePage(QWidget *parent) : QWidget(parent)
     const QString keys = "123A456B789C*0#D";
     for (int i = 0; i < 16; ++i) {
         const QChar k = keys[i];
-        const QString label = k == 'A'   ? QStringLiteral("A  Entrée +")
-                              : k == 'B' ? QStringLiteral("B  Sortie −")
-                              : k == 'C' ? QStringLiteral("C  Voir")
-                              : k == 'D' ? QStringLiteral("D  Annuler")
-                              : k == '#' ? QStringLiteral("#  Valider")
-                              : k == '*' ? QStringLiteral("*  Effacer")
+        const QString label = k == 'A'   ? QString("A  Entrée +")
+                              : k == 'B' ? QString("B  Sortie −")
+                              : k == 'C' ? QString("C  Voir")
+                              : k == 'D' ? QString("D  Annuler")
+                              : k == '#' ? QString("#  Valider")
+                              : k == '*' ? QString("*  Effacer")
                                          : QString(k);
         auto *b = new QPushButton(label);
         b->setObjectName(QString("key_%1").arg(k.unicode()));
@@ -135,19 +135,18 @@ BornePage::BornePage(QWidget *parent) : QWidget(parent)
 
     auto *right = new QVBoxLayout;
     right->setSpacing(12);
-    right->addWidget(text(QStringLiteral("Liaison Arduino"), "section"));
+    right->addWidget(text(QString("Liaison Arduino"), "section"));
     auto *line = new QHBoxLayout;
     m_light = new LinkLight;
-    m_link = text(QStringLiteral("Arduino non connecté"), "muted");
+    m_link = text(QString("Arduino non connecté"), "muted");
     line->addWidget(m_light);
     line->addWidget(m_link, 1);
     right->addLayout(line);
     m_flow = new DataFlow;
     right->addWidget(m_flow);
-    right->addWidget(text(QStringLiteral("Derniers échanges"), "section"));
+    right->addWidget(text(QString("Derniers échanges"), "section"));
     m_feed = new QTableWidget(0, 4);
-    m_feed->setHorizontalHeaderLabels(
-        {QStringLiteral("Heure"), QStringLiteral("Source"), QStringLiteral("Message"), QStringLiteral("Réponse")});
+    m_feed->setHorizontalHeaderLabels({QString("Heure"), QString("Source"), QString("Message"), QString("Réponse")});
     m_feed->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_feed->setSelectionMode(QAbstractItemView::NoSelection);
     m_feed->setFocusPolicy(Qt::NoFocus);
@@ -169,9 +168,9 @@ void BornePage::setMaterials(const QVector<Material> &materials)
     const QSignalBlocker block(m_pick);
     const int keep = m_pick->currentData().toInt();
     m_pick->clear();
-    m_pick->addItem(QStringLiteral("Choisir une matière (ou taper son ID)"), 0);
+    m_pick->addItem(QString("Choisir une matière (ou taper son ID)"), 0);
     for (const Material &m : materials)
-        m_pick->addItem(QStringLiteral("ID %1  ·  %2").arg(m.id()).arg(m.name()), m.id());
+        m_pick->addItem(QString("ID %1  ·  %2").arg(m.id()).arg(m.name()), m.id());
     m_pick->setCurrentIndex(std::max(0, m_pick->findData(keep)));
 }
 
@@ -187,7 +186,7 @@ void BornePage::home()
     m_last.clear();
     m_operation = QChar();
     m_lcd->display("AUREA  Stock", "ID matiere ?");
-    step(QStringLiteral("1. Tapez l'ID de la matière (ou choisissez-la dans la liste)."));
+    step(QString("1. Tapez l'ID de la matière (ou choisissez-la dans la liste)."));
 }
 
 void BornePage::key(QChar k)
@@ -217,7 +216,7 @@ void BornePage::key(QChar k)
             m_id = m_last;
         if (m_id.isEmpty()) {
             m_lcd->display("Tapez d'abord", "l'ID matiere", 2);
-            step(QStringLiteral("Il manque l'ID : tapez par exemple 3, puis A, B ou C."));
+            step(QString("Il manque l'ID : tapez par exemple 3, puis A, B ou C."));
             return;
         }
         if (k == 'A' || k == 'B') {
@@ -228,7 +227,7 @@ void BornePage::key(QChar k)
             return;
         } else if (m_quantity.isEmpty()) {
             m_lcd->display("Quantite ?", "puis #", 2);
-            step(QStringLiteral("Il manque la quantité : tapez un nombre, puis # Valider."));
+            step(QString("Il manque la quantité : tapez un nombre, puis # Valider."));
             return;
         } else {
             send(QString(m_operation) + m_id + ":" + m_quantity);
@@ -237,33 +236,39 @@ void BornePage::key(QChar k)
     }
     if (m_operation.isNull()) {
         m_lcd->display("ID : " + m_id, "A+  B-  C=voir");
-        step(QStringLiteral("2. Choisissez : A pour ajouter, B pour retirer, C pour voir le stock."));
+        step(QString("2. Choisissez : A pour ajouter, B pour retirer, C pour voir le stock."));
     } else {
         m_lcd->display((m_operation == 'E' ? "Entree ID " : "Sortie ID ") + m_id, "Qte : " + m_quantity + "  #=OK");
-        step(m_quantity.isEmpty() ? QStringLiteral("3. Tapez la quantité à %1.")
-                                        .arg(m_operation == 'E' ? QStringLiteral("ajouter") : QStringLiteral("retirer"))
-                                  : QStringLiteral("4. Appuyez sur # Valider pour enregistrer dans Oracle."));
+        step(m_quantity.isEmpty() ? QString("3. Tapez la quantité à %1.")
+                                        .arg(m_operation == 'E' ? QString("ajouter") : QString("retirer"))
+                                  : QString("4. Appuyez sur # Valider pour enregistrer dans Oracle."));
     }
 }
 
 void BornePage::send(const QString &message)
 {
-    const QString id = m_id;
+    m_sent = m_id;
     m_id.clear();
     m_quantity.clear();
     m_operation = QChar();
-    if (!ask)
+    emit request(message);
+}
+
+void BornePage::receive(const QString &message, const QByteArray &reply)
+{
+    exchange("Virtuelle", message, reply);
+    if (reply.startsWith("ID introuvable")) {
+        m_last.clear();
+        step("Cet ID n'existe pas. Tapez-en un autre.");
         return;
-    const QByteArray reply = ask(message);
-    exchange(QStringLiteral("Virtuelle"), message, reply);
-    const bool ok = !reply.trimmed().endsWith("|2");
-    const bool missing = reply.startsWith("ID introuvable");
-    m_last = missing ? QString() : id;
-    step(missing ? QStringLiteral("Cet ID n'existe pas. Tapez-en un autre.")
-         : ok    ? QStringLiteral("%1  Continuez avec A, B ou C sur la même matière, ou tapez un autre ID.")
-                    .arg(message[0] == 'C' ? QStringLiteral("Stock affiché.")
-                                           : QStringLiteral("Enregistré dans Oracle."))
-              : QStringLiteral("Opération refusée (voir l'écran). Recommencez avec A ou B."));
+    }
+    m_last = m_sent;
+    if (reply.trimmed().endsWith("|2"))
+        step("Opération refusée (voir l'écran). Recommencez avec A ou B.");
+    else if (message.startsWith('C'))
+        step("Stock affiché.  Continuez avec A, B ou C sur la même matière, ou tapez un autre ID.");
+    else
+        step("Enregistré dans Oracle.  Continuez avec A, B ou C sur la même matière, ou tapez un autre ID.");
 }
 
 void BornePage::exchange(const QString &source, const QString &request, const QByteArray &reply)

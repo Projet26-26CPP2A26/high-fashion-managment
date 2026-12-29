@@ -1,4 +1,6 @@
-#pragma once
+#ifndef CARDANIMATION_H
+#define CARDANIMATION_H
+
 #include <QColor>
 #include <QElapsedTimer>
 #include <QPixmap>
@@ -38,3 +40,5 @@ private:
     QElapsedTimer m_clock;
     QTimer m_timer;
 };
+
+#endif

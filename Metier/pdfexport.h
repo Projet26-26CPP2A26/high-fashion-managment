@@ -1,4 +1,6 @@
-#pragma once
+#ifndef PDFEXPORT_H
+#define PDFEXPORT_H
+
 #include "materialrepository.h"
 #include <QImage>
 
@@ -29,4 +31,8 @@ public:
     static bool writePdf(const QString &path, const QString &html, QString *error = nullptr, bool landscape = false);
     static bool labelPdf(const QString &path, const Material &m, const QImage &qr, QString *error = nullptr);
     static QImage chart(const QVector<Material> &materials, const QSize &size);
+    static QString shell(const QString &title, const QString &subtitle, const QString &body);
+    static QString cells(const QStringList &values);
 };
+
+#endif

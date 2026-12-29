@@ -1,4 +1,5 @@
 #include "dialogskin.h"
+#include <QEvent>
 #include "AnimationSpeed.h"
 #include <QHBoxLayout>
 #include <QLabel>
@@ -7,6 +8,7 @@
 #include <QPropertyAnimation>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <algorithm>
 
 DialogSkin::DialogSkin(QWidget *parent, LivingIcon::Kind kind, const QString &title, const QString &text,
                        const QString &accept, const QString &reject)
@@ -58,18 +60,18 @@ DialogSkin::DialogSkin(QWidget *parent, LivingIcon::Kind kind, const QString &ti
 
 bool DialogSkin::ask(QWidget *parent, const QString &title, const QString &text, const QString &accept)
 {
-    DialogSkin dialog(parent, LivingIcon::Question, title, text, accept, QStringLiteral("Annuler"));
+    DialogSkin dialog(parent, LivingIcon::Question, title, text, accept, QString("Annuler"));
     return dialog.exec() == QDialog::Accepted;
 }
 
 void DialogSkin::warn(QWidget *parent, const QString &title, const QString &text)
 {
-    DialogSkin(parent, LivingIcon::Error, title, text, QStringLiteral("Compris")).exec();
+    DialogSkin(parent, LivingIcon::Error, title, text, QString("Compris")).exec();
 }
 
 void DialogSkin::info(QWidget *parent, const QString &title, const QString &text)
 {
-    DialogSkin(parent, LivingIcon::Info, title, text, QStringLiteral("Fermer")).exec();
+    DialogSkin(parent, LivingIcon::Info, title, text, QString("Fermer")).exec();
 }
 
 void DialogSkin::showEvent(QShowEvent *event)

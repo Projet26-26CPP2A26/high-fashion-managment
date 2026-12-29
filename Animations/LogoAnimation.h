@@ -1,4 +1,6 @@
-#pragma once
+#ifndef LOGOANIMATION_H
+#define LOGOANIMATION_H
+
 #include <QElapsedTimer>
 #include <QPixmap>
 #include <QTimer>
@@ -26,6 +28,7 @@ class LivingIcon : public QWidget
 {
 public:
     enum Kind { Question, Info, Alert, Error, Success };
+
     explicit LivingIcon(Kind kind, int size = 76, QWidget *parent = nullptr);
 
 protected:
@@ -41,6 +44,7 @@ class SpoolAnimation : public QWidget
 {
 public:
     explicit SpoolAnimation(QWidget *parent = nullptr);
+
     void hurry() { m_boost.start(); }
 
 protected:
@@ -51,3 +55,5 @@ private:
     QTimer m_timer;
     double m_turn = 0, m_last = 0;
 };
+
+#endif

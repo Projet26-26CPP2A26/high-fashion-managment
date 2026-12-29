@@ -3,7 +3,7 @@
 #include "pdfexport.h"
 #include "ui_materialwindow.h"
 #include "uihelpers.h"
-#include <QRegularExpression>
+#include <QTimer>
 #include <cmath>
 
 void MaterialWindow::connectArduino()
@@ -13,14 +13,15 @@ void MaterialWindow::connectArduino()
     arduinoData.clear();
     const int ret = A.connect_arduino();
     if (ret == 0)
-        setArduinoState(true, QStringLiteral("Arduino connecté : ") + A.getarduino_port_name());
+        setArduinoState(true, QString("Arduino connecté : ") + A.getarduino_port_name());
     else if (ret == 1)
-        setArduinoState(false, QStringLiteral("Arduino : port occupé (") + A.getarduino_port_name() + ")");
+        setArduinoState(false, QString("Arduino : port occupé (") + A.getarduino_port_name() + ")");
     else {
-        setArduinoState(false, QStringLiteral("Arduino non connecté"));
+        setArduinoState(false, QString("Arduino non connecté"));
         A.connect_simulator();
     }
 }
+
 void MaterialWindow::readArduino()
 {
     arduinoData += A.read_from_arduino();
@@ -32,49 +33,91 @@ void MaterialWindow::readArduino()
             continue;
         const QByteArray reply = arduinoAnswer(message);
         A.write_to_arduino(reply);
-        borne->exchange(A.getserial()->isOpen() ? QStringLiteral("USB") : QStringLiteral("Wokwi"), message, reply);
+        borne->exchange(A.getserial()->isOpen() ? QString("USB") : QString("Wokwi"), message, reply);
     }
     if (arduinoData.size() > 100)
         arduinoData.clear();
 }
+
+QByteArray MaterialWindow::lcdLine(const QString &text) const
+{
+    const QString plain = text.normalized(QString::NormalizationForm_D);
+    QString result;
+    for (const QChar c : plain)
+        if (c.unicode() >= 32 && c.unicode() < 127 && c != '|')
+            result += c;
+    return result.left(16).toLatin1();
+}
+
 QByteArray MaterialWindow::arduinoAnswer(const QString &message)
 {
-    const auto line = [](QString text) {
-        text = text.normalized(QString::NormalizationForm_D);
-        QString ascii;
-        for (const QChar c : text)
-            if (c.unicode() >= 32 && c.unicode() < 127 && c != '|')
-                ascii += c;
-        return ascii.left(16).toLatin1();
-    };
-    static const QRegularExpression format("^(C(\\d{1,6})|([ES])(\\d{1,6}):(\\d{1,5}))$");
-    const auto match = format.match(message);
-    if (!match.hasMatch())
+    const QString operation = message.left(1);
+    const QStringList numbers = message.mid(1).split(':');
+    const bool consult = operation == "C";
+    if (!consult && operation != "E" && operation != "S")
         return "Message invalide||2\n";
-    const bool consult = match.captured(3).isEmpty();
-    const int id = match.captured(consult ? 2 : 4).toInt();
+    if (numbers.size() != (consult ? 1 : 2))
+        return "Message invalide||2\n";
+    bool idOk = false;
+    const int id = numbers[0].toInt(&idOk);
+    if (!idOk)
+        return "Message invalide||2\n";
+
     Material m = repo.findMaterial(id);
     if (!repo.error().isEmpty())
         return "Erreur Oracle||2\n";
-    if (!m.id())
-        return "ID introuvable|" + line("ID " + QString::number(id)) + "|2\n";
+    if (m.id() == 0)
+        return "ID introuvable|" + lcdLine("ID " + QString::number(id)) + "|2\n";
+
     if (!consult) {
-        const double amount = match.captured(5).toDouble();
+        bool amountOk = false;
+        const int amount = numbers[1].toInt(&amountOk);
+        if (!amountOk)
+            return "Message invalide||2\n";
         if (amount <= 0)
-            return line(m.name()) + "|Quantite nulle|2\n";
-        const bool out = match.captured(3) == "S";
-        if (out && amount > m.quantity())
-            return line(m.name()) + "|" + line("Maximum: " + QString::number(m.quantity())) + "|2\n";
-        if (!repo.changeQuantity(id, out ? -amount : amount))
-            return line(m.name()) + "|Operation refusee|2\n";
+            return lcdLine(m.name()) + "|Quantite nulle|2\n";
+        if (operation == "S" && amount > m.quantity())
+            return lcdLine(m.name()) + "|" + lcdLine("Maximum: " + QString::number(m.quantity())) + "|2\n";
+        if (!repo.changeQuantity(id, operation == "S" ? -amount : amount))
+            return lcdLine(m.name()) + "|Operation refusee|2\n";
         m = repo.findMaterial(id);
         refresh();
-        notify(QStringLiteral("Borne Arduino : %1 de %2 %3 · %4")
-                   .arg(out ? QStringLiteral("sortie") : QStringLiteral("entrée"), StockReports::quantity(amount),
-                        m.unit(), m.name()));
+        notify(QString("Borne Arduino : %1 de %2 %3 · %4")
+                   .arg(operation == "S" ? "sortie" : "entrée", StockReports::quantity(amount), m.unit(), m.name()));
     }
-    return line(m.name()) + "|" +
-           line("Stock: " + QString::number(m.quantity(), 'f', m.quantity() == std::floor(m.quantity()) ? 0 : 2) + " " +
-                m.unit()) +
-           "|" + (m.low() ? "1" : "0") + "\n";
+
+    int decimals = 2;
+    if (m.quantity() == std::floor(m.quantity()))
+        decimals = 0;
+    const QString stock = "Stock: " + QString::number(m.quantity(), 'f', decimals) + " " + m.unit();
+    return lcdLine(m.name()) + "|" + lcdLine(stock) + "|" + (m.low() ? "1" : "0") + "\n";
+}
+
+void MaterialWindow::answerBorne(const QString &message)
+{
+    borne->receive(message, arduinoAnswer(message));
+}
+
+void MaterialWindow::arduinoError(QSerialPort::SerialPortError error)
+{
+    if (error == QSerialPort::ResourceError)
+        QTimer::singleShot(0, this, &MaterialWindow::arduinoUnplugged);
+}
+
+void MaterialWindow::arduinoUnplugged()
+{
+    A.close_arduino();
+    connectArduino();
+}
+
+void MaterialWindow::simulatorConnected()
+{
+    arduinoData.clear();
+    setArduinoState(true, "Arduino simulé connecté (Wokwi)");
+}
+
+void MaterialWindow::simulatorDisconnected()
+{
+    arduinoData.clear();
+    setArduinoState(false, "Arduino non connecté");
 }

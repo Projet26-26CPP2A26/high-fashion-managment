@@ -1,11 +1,12 @@
-#pragma once
+#ifndef BORNEPAGE_H
+#define BORNEPAGE_H
+
 #include "material.h"
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
-#include <functional>
 
 class DataFlow;
 class LinkLight;
@@ -31,12 +32,16 @@ private:
 
 class BornePage : public QWidget
 {
+    Q_OBJECT
 public:
     explicit BornePage(QWidget *parent = nullptr);
-    std::function<QByteArray(const QString &)> ask;
     void setLink(bool on, const QString &text);
     void setMaterials(const QVector<Material> &materials);
+    void receive(const QString &message, const QByteArray &reply);
     void exchange(const QString &source, const QString &request, const QByteArray &reply);
+
+signals:
+    void request(const QString &message);
 
 private:
     void key(QChar k);
@@ -49,8 +54,10 @@ private:
     DataFlow *m_flow;
     QLabel *m_link;
     QTableWidget *m_feed;
-    QString m_id, m_quantity, m_last;
+    QString m_id, m_quantity, m_last, m_sent;
     QLabel *m_step;
     QComboBox *m_pick;
     QChar m_operation;
 };
+
+#endif

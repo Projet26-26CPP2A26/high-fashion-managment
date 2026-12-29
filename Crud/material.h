@@ -1,4 +1,6 @@
-#pragma once
+#ifndef MATERIAL_H
+#define MATERIAL_H
+
 #include <QString>
 
 class Material
@@ -42,3 +44,5 @@ private:
     double m_minimum;
     double m_price;
 };
+
+#endif

@@ -1,4 +1,6 @@
-#pragma once
+#ifndef TABLEANIMATION_H
+#define TABLEANIMATION_H
+
 #include <QElapsedTimer>
 #include <QHash>
 #include <QPixmap>
@@ -30,3 +32,5 @@ private:
     mutable QHash<QString, QPixmap> m_icons;
     QHash<int, double> m_glow;
 };
+
+#endif

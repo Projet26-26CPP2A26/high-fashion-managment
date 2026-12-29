@@ -45,22 +45,26 @@ SOURCES += \
     Crud/oracleconnection.cpp \
     Metier/pdfexport.cpp \
     Metier/qrcode.cpp \
-    Metier/qrcode_interface.cpp \
     Metier/reapprovisionnement_interface.cpp \
     Metier/statistiques_pdf.cpp \
     arduino/arduino.cpp \
     arduino/borne_interface.cpp \
     arduino/bornepage.cpp \
+    Animations/AnimationSpeed.cpp \
     Animations/CardAnimation.cpp \
     Animations/ChartAnimation.cpp \
     Animations/ClosingAnimation.cpp \
+    Animations/ConnectionAnimation.cpp \
     Animations/FormAnimation.cpp \
     Animations/LogoAnimation.cpp \
     Animations/OrderAnimation.cpp \
     Animations/QrAnimation.cpp \
     Animations/TableAnimation.cpp \
     Animations/TransitionAnimation.cpp \
+    Animations/UiAnimations.cpp \
     Extras/dialogskin.cpp \
+    Extras/icons.cpp \
+    Extras/sound.cpp \
     Extras/libs/qrcodegen/qrcodegen.cpp \
     Extras/libs/quirc/decode.c \
     Extras/libs/quirc/identify.c \

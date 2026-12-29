@@ -1,4 +1,6 @@
-#pragma once
+#ifndef ORDERANIMATION_H
+#define ORDERANIMATION_H
+
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QWidget>
@@ -18,3 +20,5 @@ private:
     QElapsedTimer m_life;
     QTimer m_timer;
 };
+
+#endif

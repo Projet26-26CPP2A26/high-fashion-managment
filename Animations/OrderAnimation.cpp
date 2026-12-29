@@ -2,6 +2,8 @@
 #include "AnimationSpeed.h"
 #include <QPainter>
 #include <QPainterPath>
+#include <cmath>
+#include <algorithm>
 
 OrderAnimation::OrderAnimation(QWidget *parent) : QWidget(parent)
 {
@@ -24,10 +26,10 @@ void OrderAnimation::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QString titles[3] = {QStringLiteral("Choisir la matière"), QStringLiteral("Envoyer le bon de commande"),
-                               QStringLiteral("Enregistrer la réception")};
-    const QString texts[3] = {QStringLiteral("une ligne du tableau"), QStringLiteral("PDF pour le fournisseur"),
-                              QStringLiteral("le stock remonte")};
+    const QString titles[3] = {QString("Choisir la matière"), QString("Envoyer le bon de commande"),
+                               QString("Enregistrer la réception")};
+    const QString texts[3] = {QString("une ligne du tableau"), QString("PDF pour le fournisseur"),
+                              QString("le stock remonte")};
     const double w = width() / 3.0, t = m_life.elapsed() / 1000.0;
     for (int i = 0; i < 3; ++i) {
         const double lit = std::clamp(m_position - i, 0.0, 1.0);

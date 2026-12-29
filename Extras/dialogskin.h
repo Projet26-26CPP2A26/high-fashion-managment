@@ -1,4 +1,6 @@
-#pragma once
+#ifndef DIALOGSKIN_H
+#define DIALOGSKIN_H
+
 #include "LogoAnimation.h"
 #include <QDialog>
 #include <QElapsedTimer>
@@ -10,7 +12,7 @@ public:
     DialogSkin(QWidget *parent, LivingIcon::Kind kind, const QString &title, const QString &text, const QString &accept,
                const QString &reject = QString());
     static bool ask(QWidget *parent, const QString &title, const QString &text,
-                    const QString &accept = QStringLiteral("Confirmer"));
+                    const QString &accept = QString("Confirmer"));
     static void warn(QWidget *parent, const QString &title, const QString &text);
     static void info(QWidget *parent, const QString &title, const QString &text);
 
@@ -25,3 +27,5 @@ private:
     QElapsedTimer m_clock;
     QTimer m_timer;
 };
+
+#endif

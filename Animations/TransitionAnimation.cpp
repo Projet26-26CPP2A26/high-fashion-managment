@@ -5,11 +5,10 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <cmath>
+#include <algorithm>
 
-namespace
-{
-const double Leave = 1350, End = 2150;
-}
+static const double Leave = 1350, End = 2150;
 
 TransitionAnimation::TransitionAnimation(QWidget *window, QLabel *logo, const QString &title, const QString &subtitle)
     : QWidget(window), m_logo(logo), m_title(title), m_subtitle(subtitle), m_menuLogo(logo->pixmap())

@@ -1,17 +1,18 @@
-#pragma once
+#ifndef FORMANIMATION_H
+#define FORMANIMATION_H
+
 #include "material.h"
 #include <QElapsedTimer>
 #include <QPixmap>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
-#include <functional>
 
 class FieldGlow : public QWidget
 {
 public:
-    FieldGlow(QWidget *field, std::function<bool()> filled);
-    bool filled() const { return m_filled(); }
+    explicit FieldGlow(QWidget *field);
+    bool filled() const;
     void refresh();
 
 protected:
@@ -21,7 +22,6 @@ protected:
 private:
     void place();
     QWidget *m_field;
-    std::function<bool()> m_filled;
     double m_focus = 0, m_focusTo = 0, m_check = 0, m_checkTo = 0;
     QTimer m_timer;
 };
@@ -30,7 +30,9 @@ class FormAnimation : public QWidget
 {
 public:
     explicit FormAnimation(QWidget *parent = nullptr);
+
     void setFields(const QVector<FieldGlow *> &fields) { m_fields = fields; }
+
     void show(const Material &material);
 
 protected:
@@ -44,3 +46,5 @@ private:
     QElapsedTimer m_pop, m_life;
     QTimer m_timer;
 };
+
+#endif

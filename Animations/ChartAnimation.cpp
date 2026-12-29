@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <algorithm>
 
 ChartAnimation::ChartAnimation(QWidget *parent) : QWidget(parent)
 {
@@ -67,7 +68,7 @@ void ChartAnimation::paintEvent(QPaintEvent *)
     p.setFont(font);
     if (m_data.isEmpty()) {
         p.setPen(QColor("#8f8c86"));
-        p.drawText(rect(), Qt::AlignCenter, QStringLiteral("Ajoutez des matières pour afficher les statistiques."));
+        p.drawText(rect(), Qt::AlignCenter, QString("Ajoutez des matières pour afficher les statistiques."));
         return;
     }
     double max = 1;

@@ -1,4 +1,6 @@
-#pragma once
+#ifndef CHARTANIMATION_H
+#define CHARTANIMATION_H
+
 #include <QElapsedTimer>
 #include <QPair>
 #include <QTimer>
@@ -24,3 +26,5 @@ private:
     QTimer m_timer;
     int m_hover = -1;
 };
+
+#endif

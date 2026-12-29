@@ -1,13 +1,17 @@
 #include "FormAnimation.h"
 #include "AnimationSpeed.h"
 #include "pdfexport.h"
+#include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QEvent>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegularExpression>
+#include <cmath>
+#include <algorithm>
 
-FieldGlow::FieldGlow(QWidget *field, std::function<bool()> filled)
-    : QWidget(field->parentWidget()), m_field(field), m_filled(std::move(filled))
+FieldGlow::FieldGlow(QWidget *field) : QWidget(field->parentWidget()), m_field(field)
 {
     setAttribute(Qt::WA_TransparentForMouseEvents);
     field->installEventFilter(this);
@@ -26,6 +30,17 @@ FieldGlow::FieldGlow(QWidget *field, std::function<bool()> filled)
     });
 }
 
+bool FieldGlow::filled() const
+{
+    if (QLineEdit *edit = qobject_cast<QLineEdit *>(m_field))
+        return !edit->text().trimmed().isEmpty();
+    if (QDoubleSpinBox *spin = qobject_cast<QDoubleSpinBox *>(m_field))
+        return spin->value() > 0;
+    if (QComboBox *combo = qobject_cast<QComboBox *>(m_field))
+        return !combo->currentText().isEmpty();
+    return false;
+}
+
 void FieldGlow::place()
 {
     setGeometry(m_field->geometry().adjusted(-5, -5, 5, 5));
@@ -34,7 +49,7 @@ void FieldGlow::place()
 
 void FieldGlow::refresh()
 {
-    m_checkTo = m_filled() ? 1 : 0;
+    m_checkTo = filled() ? 1 : 0;
     m_timer.start(Motion::frame(this));
 }
 
@@ -184,18 +199,17 @@ void FormAnimation::paintEvent(QPaintEvent *)
     p.setPen(QColor(m_data.name().isEmpty() ? "#77746d" : "#e9d8a8"));
     const double left = card.left() + 122, middle = card.left() + card.width() * 0.56;
     p.drawText(QRectF(left, card.top() + 18, middle - left - 10, 34), Qt::AlignVCenter,
-               p.fontMetrics().elidedText(m_data.name().isEmpty() ? QStringLiteral("Nouvelle matière") : m_data.name(),
+               p.fontMetrics().elidedText(m_data.name().isEmpty() ? QString("Nouvelle matière") : m_data.name(),
                                           Qt::ElideRight, int(middle - left - 10)));
     p.setFont(normal);
     p.setPen(QColor("#b9b4a8"));
     const QStringList details =
         QStringList{m_data.type(), m_data.color(), m_data.supplier()}.filter(QRegularExpression("\\S"));
-    p.drawText(
-        QRectF(left, card.top() + 54, middle - left - 10, 22), Qt::AlignVCenter,
-        p.fontMetrics().elidedText(details.join(QStringLiteral("  ·  ")), Qt::ElideRight, int(middle - left - 10)));
+    p.drawText(QRectF(left, card.top() + 54, middle - left - 10, 22), Qt::AlignVCenter,
+               p.fontMetrics().elidedText(details.join(QString("  ·  ")), Qt::ElideRight, int(middle - left - 10)));
     p.setPen(QColor("#8f8c86"));
     p.drawText(QRectF(left, card.top() + 78, middle - left - 10, 22), Qt::AlignVCenter,
-               m_data.lot().isEmpty() ? QStringLiteral("Lot à renseigner") : QStringLiteral("Lot ") + m_data.lot());
+               m_data.lot().isEmpty() ? QString("Lot à renseigner") : QString("Lot ") + m_data.lot());
 
     const bool low = m_data.quantity() < m_data.minimum();
     const QColor tone(m_data.quantity() == 0 ? "#e8a9b0" : low ? "#e6ce89" : "#b7ccb3");
@@ -203,13 +217,13 @@ void FormAnimation::paintEvent(QPaintEvent *)
     p.setPen(QColor("#b9b4a8"));
     p.drawText(
         QRectF(track.left(), card.top() + 18, track.width(), 24), Qt::AlignVCenter | Qt::AlignLeft,
-        QStringLiteral("Stock %1 %2  /  seuil %3")
+        QString("Stock %1 %2  /  seuil %3")
             .arg(StockReports::quantity(m_data.quantity()), m_data.unit(), StockReports::quantity(m_data.minimum())));
     p.setPen(tone);
     p.drawText(QRectF(track.left(), card.top() + 18, track.width(), 24), Qt::AlignVCenter | Qt::AlignRight,
-               m_data.quantity() == 0 ? QStringLiteral("Rupture")
-               : low                  ? QStringLiteral("À commander")
-                                      : QStringLiteral("Disponible"));
+               m_data.quantity() == 0 ? QString("Rupture")
+               : low                  ? QString("À commander")
+                                      : QString("Disponible"));
     p.setPen(Qt::NoPen);
     p.setBrush(QColor("#38383c"));
     p.drawRoundedRect(track, 4.5, 4.5);
@@ -220,7 +234,7 @@ void FormAnimation::paintEvent(QPaintEvent *)
     p.drawLine(QPointF(track.center().x(), track.top() - 4), QPointF(track.center().x(), track.bottom() + 4));
     p.setPen(QColor("#8f8c86"));
     p.drawText(QRectF(track.left(), card.top() + 74, track.width(), 24), Qt::AlignVCenter | Qt::AlignLeft,
-               QStringLiteral("Valeur du stock"));
+               QString("Valeur du stock"));
     QFont strong = normal;
     strong.setBold(true);
     strong.setPointSizeF(13);

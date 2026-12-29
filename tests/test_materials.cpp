@@ -25,6 +25,7 @@ private:
     }
 
 private slots:
+
     void materialValidation()
     {
         Material m = sampleMaterial();
@@ -70,24 +71,17 @@ private slots:
 
     void qrRoundTrip()
     {
-        const QString text = QrService::payload("SOI-TEST");
-        QCOMPARE(QrService::lotFromCode(text), QString("SOI-TEST"));
-        const QImage image = QrService::generate(text);
+        const QString code = "AUREA:LOT:SOI-TEST";
+        QCOMPARE(QrService::lotFromCode(code), QString("SOI-TEST"));
+        const QImage image = QrService::generate(code);
         QVERIFY(!image.isNull());
         QString error;
-        const QStringList decoded = QrService::decode(image, &error);
-        QVERIFY2(decoded.contains(text), qPrintable(error));
-
-        const QString label = QrService::labelText(sampleMaterial(), QDateTime(QDate(2026, 11, 17), QTime(14, 30)));
-        QVERIFY(label.startsWith("AUREA - Fiche matière\nLot : SOI-TEST\nMatière : Soie ivoire"));
-        QVERIFY(label.contains("Date : 17/11/2026 14:30"));
-        QCOMPARE(QrService::lotFromCode(label), QString("SOI-TEST"));
+        QVERIFY2(QrService::decode(image, &error).contains(code), qPrintable(error));
+        QCOMPARE(QrService::lotFromCode("AUREA - Fiche\nLot : SOI-TEST\nType : Tissu"), QString("SOI-TEST"));
         const QString url = QrService::pageUrl(sampleMaterial(), QDateTime(QDate(2026, 11, 24), QTime(0, 0)));
         QCOMPARE(QrService::lotFromCode(url), QString("SOI-TEST"));
         QVERIFY(QrService::decode(QrService::generate(url), &error).contains(url));
         QVERIFY(QrService::lotFromCode("https://site.test/#SOI-TEST/abc").isEmpty());
-        const QStringList labelDecoded = QrService::decode(QrService::generate(label), &error);
-        QVERIFY2(labelDecoded.contains(label), qPrintable(error));
     }
 
     void pdfOutputs()

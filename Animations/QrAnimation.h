@@ -1,4 +1,6 @@
-#pragma once
+#ifndef QRANIMATION_H
+#define QRANIMATION_H
+
 #include <QElapsedTimer>
 #include <QImage>
 #include <QPixmap>
@@ -20,17 +22,23 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override;
     void resizeEvent(QResizeEvent *) override;
+
     void mousePressEvent(QMouseEvent *) override { replay(); }
+
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
     enum Result { None, Ok, Refused };
+
     class Stitch
     {
     public:
         Stitch(const QPoint &cell, const QPointF &from, double delay) : m_cell(cell), m_from(from), m_delay(delay) {}
+
         QPoint cell() const { return m_cell; }
+
         QPointF from() const { return m_from; }
+
         double delay() const { return m_delay; }
 
     private:
@@ -38,6 +46,7 @@ private:
         QPointF m_from;
         double m_delay;
     };
+
     void render();
     QRectF codeRect() const;
 
@@ -49,3 +58,5 @@ private:
     Result m_result = None;
     QString m_text;
 };
+
+#endif

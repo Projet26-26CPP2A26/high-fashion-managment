@@ -16,8 +16,8 @@ target_include_directories(quirc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Extras/libs/
 set(APP_SOURCES
     Crud/crud_interface.cpp Crud/material.cpp Crud/materialrepository.cpp Crud/materialwindow.cpp Crud/materialwindow.h
     Crud/materialwindow.ui Crud/oracleconnection.cpp
-    Metier/pdfexport.cpp Metier/qrcode.cpp Metier/qrcode_interface.cpp Metier/reapprovisionnement_interface.cpp Metier/statistiques_pdf.cpp
-    arduino/arduino.cpp arduino/borne_interface.cpp arduino/bornepage.cpp
+    Metier/pdfexport.cpp Metier/qrcode.cpp Metier/reapprovisionnement_interface.cpp Metier/statistiques_pdf.cpp
+    arduino/arduino.cpp arduino/borne_interface.cpp arduino/bornepage.cpp arduino/bornepage.h
     Animations/ChartAnimation.cpp Animations/ChartAnimation.h
     Animations/ClosingAnimation.cpp Animations/ClosingAnimation.h
     Animations/CardAnimation.cpp Animations/CardAnimation.h
@@ -27,7 +27,8 @@ set(APP_SOURCES
     Animations/QrAnimation.cpp Animations/QrAnimation.h
     Animations/TableAnimation.cpp Animations/TableAnimation.h
     Animations/TransitionAnimation.cpp Animations/TransitionAnimation.h
-    Extras/dialogskin.cpp Extras/libs/qrcodegen/qrcodegen.cpp Resources/assets.qrc)
+    Animations/AnimationSpeed.cpp Animations/ConnectionAnimation.cpp Animations/UiAnimations.cpp
+    Extras/icons.cpp Extras/sound.cpp Extras/dialogskin.cpp Extras/libs/qrcodegen/qrcodegen.cpp Resources/assets.qrc)
 
 set(APP_INCLUDES Crud Metier arduino Animations Extras Extras/libs/qrcodegen)
 set(APP_LIBRARIES quirc Qt6::Widgets Qt6::Sql Qt6::PrintSupport Qt6::SerialPort Qt6::Network Qt6::OpenGL winmm)
