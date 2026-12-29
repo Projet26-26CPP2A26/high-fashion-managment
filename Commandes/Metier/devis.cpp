@@ -178,13 +178,19 @@ bool OrdersPage::stockSuffisant()
 
 void OrdersPage::deduireStock(int commandeId)
 {
-    QStringList bas;
+    QStringList bas, echecs;
     for (const QuoteLine &l : m_dvLines) {
-        AtelierMaterial::consommer(commandeId, l.matiereId(), l.qte());
+        if (!AtelierMaterial::consommer(commandeId, l.matiereId(), l.qte())) {
+            echecs << l.nom();
+            continue;
+        }
         const AtelierMaterial m = AtelierMaterial::charger(l.matiereId());
         if (m.quantite() <= m.seuil())
             bas << QStringLiteral("%1 : reste %2 (seuil %3)").arg(m.nom()).arg(m.quantite()).arg(m.seuil());
     }
+    if (!echecs.isEmpty())
+        DialogSkin::warn(this, QStringLiteral("Stock non déduit"),
+                         QStringLiteral("Le stock n'a pas changé pour :\n") + echecs.join('\n'));
     if (!bas.isEmpty())
         DialogSkin::warn(this, QStringLiteral("Stock bas"), QStringLiteral("À réapprovisionner :\n") + bas.join('\n'));
 }

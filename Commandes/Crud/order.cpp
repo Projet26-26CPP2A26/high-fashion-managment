@@ -1,6 +1,7 @@
 #include "order.h"
 #include "client.h"
 #include "orderui.h"
+#include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <algorithm>
@@ -290,14 +291,20 @@ AtelierMaterial AtelierMaterial::charger(int id)
 
 bool AtelierMaterial::consommer(int commandeId, int matiereId, double quantite)
 {
+    QSqlDatabase base = QSqlDatabase::database();
+    base.transaction();
     QSqlQuery stock;
-    stock.prepare(QStringLiteral("UPDATE materials SET quantity = quantity - ? WHERE id = ?"));
+    stock.prepare(QStringLiteral("UPDATE materials SET quantity = quantity - ? WHERE id = ? AND quantity >= ?"));
     stock.addBindValue(quantite);
     stock.addBindValue(matiereId);
+    stock.addBindValue(quantite);
     QSqlQuery ligne;
     ligne.prepare(QStringLiteral("INSERT INTO commande_matieres (commande_id, matiere_id, quantite) VALUES (?, ?, ?)"));
     ligne.addBindValue(commandeId);
     ligne.addBindValue(matiereId);
     ligne.addBindValue(quantite);
-    return stock.exec() && ligne.exec();
+    if (stock.exec() && stock.numRowsAffected() == 1 && ligne.exec() && base.commit())
+        return true;
+    base.rollback();
+    return false;
 }
