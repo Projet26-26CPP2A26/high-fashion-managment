@@ -82,10 +82,8 @@ try {
             Push-Location $build
             try {
                 $pro = Join-Path $root 'AUREA.pro'
-                if (-not (Test-Path 'Makefile') -or (Get-Item $pro).LastWriteTime -gt (Get-Item 'Makefile').LastWriteTime) {
-                    & "$qt\qmake.exe" $pro -spec win32-g++ 'CONFIG+=debug' | Out-Null
-                    if ($LASTEXITCODE) { throw 'qmake a échoué.' }
-                }
+                & "$qt\qmake.exe" $pro -spec win32-g++ 'CONFIG+=debug' | Out-Null
+                if ($LASTEXITCODE) { throw 'qmake a échoué.' }
                 & "$mingw\mingw32-make.exe" -f Makefile.Debug -j8 2>&1 | Where-Object { $_ -match 'error' } | ForEach-Object { Write-Host "     $_" }
                 if ($LASTEXITCODE) { throw 'la compilation a échoué.' }
                 (Get-Item $exe).LastWriteTime = Get-Date
