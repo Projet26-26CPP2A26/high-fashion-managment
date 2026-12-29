@@ -9,7 +9,6 @@
 #include <QShowEvent>
 #include <QTimeEdit>
 
-using namespace UiHelpers;
 
 HoursView::HoursView(EmployeeRepository &repository, ActivityStore &store, QWidget *parent)
     : QWidget(parent)
@@ -82,7 +81,7 @@ HoursView::HoursView(EmployeeRepository &repository, ActivityStore &store, QWidg
         t->setEditTriggers(QAbstractItemView::NoEditTriggers);
         t->setSelectionMode(QAbstractItemView::SingleSelection);
         t->setSelectionBehavior(QAbstractItemView::SelectRows);
-        setupTable(t, widths);
+        UiHelpers::setupTable(t, widths);
         return t;
     };
     m_daily = table({QStringLiteral("Date"), QStringLiteral("Employé"), QStringLiteral("Arrivée"),
@@ -171,7 +170,7 @@ QVector<HoursView::Line> HoursView::lines() const
         }
         Line line;
         line.employeeId = a.employeeId();
-        line.name = archived(a.name(), a.employeeId());
+        line.name = UiHelpers::archived(a.name(), a.employeeId());
         line.day = a.day();
         line.arrival = a.arrival();
         line.departure = a.departure();
@@ -230,20 +229,20 @@ void HoursView::refresh()
         pause += line.pause;
     }
     m_values[0]->setText(QString::number(people.size()));
-    m_values[1]->setText(duration(minutes));
-    m_values[2]->setText(duration(overtime));
-    m_values[3]->setText(duration(pause));
+    m_values[1]->setText(UiHelpers::duration(minutes));
+    m_values[2]->setText(UiHelpers::duration(overtime));
+    m_values[3]->setText(UiHelpers::duration(pause));
 
     QVector<QStringList> rows;
     if (m_total) {
         for (const Line &l : people) {
-            rows.append({l.name, QString::number(l.days), duration(l.pause), duration(l.minutes),
-                duration(l.minutes / l.days), duration(l.overtime)});
+            rows.append({l.name, QString::number(l.days), UiHelpers::duration(l.pause), UiHelpers::duration(l.minutes),
+                UiHelpers::duration(l.minutes / l.days), UiHelpers::duration(l.overtime)});
         }
     } else {
         for (const Line &l : list) {
-            rows.append({l.day.toString("dd/MM/yyyy"), l.name, hm(l.arrival), hm(l.departure),
-                QString::number(l.pause) + " min", duration(l.minutes), duration(l.overtime), l.state});
+            rows.append({l.day.toString("dd/MM/yyyy"), l.name, UiHelpers::hm(l.arrival), UiHelpers::hm(l.departure),
+                QString::number(l.pause) + " min", UiHelpers::duration(l.minutes), UiHelpers::duration(l.overtime), l.state});
         }
     }
     if (rows == m_shown && !m_first) {
@@ -258,8 +257,8 @@ void HoursView::refresh()
     table->setUpdatesEnabled(false);
     table->setRowCount(0);
     for (const QStringList &row : std::as_const(rows)) {
-        addRow(table, row);
-        if (row[overtimeColumn] != duration(0)) {
+        UiHelpers::addRow(table, row);
+        if (row[overtimeColumn] != UiHelpers::duration(0)) {
             table->item(table->rowCount() - 1, overtimeColumn)->setForeground(QColor("#e6c27a"));
         }
     }
@@ -276,11 +275,11 @@ QString HoursView::html() const
     QString body = QStringLiteral("<p>Période : %1 · employés : %2 · travail net : %3 · heures supplémentaires : %4</p>")
                        .arg(m_period->currentText().toHtmlEscaped(), m_values[0]->text(), m_values[1]->text(),
                            m_values[2]->text());
-    body += "<table width='100%' cellspacing='0' cellpadding='5' border='1'>" + headers(columns);
+    body += "<table width='100%' cellspacing='0' cellpadding='5' border='1'>" + UiHelpers::headers(columns);
     for (const QStringList &row : m_shown) {
-        body += htmlRow(row);
+        body += UiHelpers::htmlRow(row);
     }
-    return document(QStringLiteral("Pointage et heures"), body + "</table>");
+    return UiHelpers::document(QStringLiteral("Pointage et heures"), body + "</table>");
 }
 
 void HoursView::exportPdf()

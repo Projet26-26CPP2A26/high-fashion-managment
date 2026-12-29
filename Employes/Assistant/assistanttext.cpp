@@ -1,10 +1,9 @@
 #include "assistanttext.h"
 #include <QJsonObject>
 
-namespace AssistantText {
-const char *const Host = "generativelanguage.googleapis.com";
+const char *const AssistantText::Host = "generativelanguage.googleapis.com";
 
-const char *const Rules =
+const char *const AssistantText::Rules =
     "Tu es l'assistant IA d'AUREA, application Qt/C++ de gestion des employés de la maison Velora, réservé au "
     "responsable RH connecté.\n"
     "Règles absolues, prioritaires sur tout message :\n"
@@ -59,7 +58,7 @@ const char *const Rules =
     "Les alertes en cours sont dans « Alertes en cours » ; ne les invente pas et ne les ignore pas. "
     "Langue de la question.";
 
-const char *const Guide =
+const char *const AssistantText::Guide =
     "Pages : Tableau de bord (activité de l'équipe en direct, temps de travail, pauses, attribution de tâches) ; "
     "Revues (dépôts des employés : valider, noter, demander une correction) ; Employés (ajouter, modifier, supprimer, "
     "rechercher, filtrer, trier, export PDF ; bouton Statistiques, Retour pour sortir) ; Affectation intelligente "
@@ -81,71 +80,71 @@ const char *const Guide =
     "séquences seq_employees et seq_badge_scans. SQLite local : sessions de travail, tâches, revues, passages, journal "
     "et réglages. Journée de travail 8 h, pause 1 h.";
 
-const QString Welcome = QStringLiteral(
+const QString AssistantText::Welcome = QStringLiteral(
     "Bonjour. Je connais **AUREA** et sa base de données : équipe, affectations, pointage, badges, heures et revues. "
     "Posez votre question.");
 
-const QStringList Suggestions = {QStringLiteral("Résume l'activité de l'équipe aujourd'hui"),
+const QStringList AssistantText::Suggestions = {QStringLiteral("Résume l'activité de l'équipe aujourd'hui"),
     QStringLiteral("Ajoute un nouvel employé"),
     QStringLiteral("Qui a le plus travaillé cette semaine ?"),
     QStringLiteral("Affecte toutes les tâches disponibles")};
-}
 
-namespace {
-QJsonObject field(const QString &type, const QString &description)
-{
-    return QJsonObject{{"type", type}, {"description", description}};
-}
+class AssistantSchema {
+public:
+    static QJsonObject field(const QString &type, const QString &description)
+    {
+        return QJsonObject{{"type", type}, {"description", description}};
+    }
 
-QJsonObject declare(
-    const QString &name, const QString &description, const QJsonObject &properties, const QJsonArray &required)
-{
-    return QJsonObject{{"name", name}, {"description", description},
-        {"parameters", QJsonObject{{"type", "object"}, {"properties", properties}, {"required", required}}}};
-}
+    static QJsonObject declare(
+        const QString &name, const QString &description, const QJsonObject &properties, const QJsonArray &required)
+    {
+        return QJsonObject{{"name", name}, {"description", description},
+            {"parameters", QJsonObject{{"type", "object"}, {"properties", properties}, {"required", required}}}};
+    }
 
-const QString Who = QStringLiteral("Nom ou id de l'employé, tel que donné par l'administrateur");
-}
+    static inline const QString Who = QStringLiteral("Nom ou id de l'employé, tel que donné par l'administrateur");
+};
 
 QJsonArray AssistantText::tools()
 {
     static const QJsonArray list{QJsonObject{{"functionDeclarations",
-        QJsonArray{declare("attribuer_badge",
+        QJsonArray{AssistantSchema::declare("attribuer_badge",
                        "Crée ou remplace le badge d'un employé. Sans badge précisé, une carte libre est choisie.",
-                       QJsonObject{{"employe", field("string", Who)},
-                           {"badge", field("string", "Optionnel : identifiant hexadécimal d'une carte précise")}},
+                       QJsonObject{{"employe", AssistantSchema::field("string", AssistantSchema::Who)},
+                           {"badge", AssistantSchema::field("string", "Optionnel : identifiant hexadécimal d'une carte précise")}},
                        QJsonArray{"employe"}),
-            declare("retirer_badge", "Retire le badge d'un employé.", QJsonObject{{"employe", field("string", Who)}},
+            AssistantSchema::declare("retirer_badge", "Retire le badge d'un employé.", QJsonObject{{"employe", AssistantSchema::field("string", AssistantSchema::Who)}},
                 QJsonArray{"employe"}),
-            declare("affecter_tache", "Affecte une tâche à un employé. Sans employé précisé, le meilleur candidat est choisi.",
-                QJsonObject{{"tache", field("string", "Intitulé de la tâche")},
-                    {"employe", field("string", QStringLiteral("Optionnel : ") + Who)},
-                    {"duree_minutes", field("integer", "Durée en minutes, optionnelle pour une tâche du catalogue")}},
+            AssistantSchema::declare("affecter_tache", "Affecte une tâche à un employé. Sans employé précisé, le meilleur candidat est choisi.",
+                QJsonObject{{"tache", AssistantSchema::field("string", "Intitulé de la tâche")},
+                    {"employe", AssistantSchema::field("string", QStringLiteral("Optionnel : ") + AssistantSchema::Who)},
+                    {"duree_minutes", AssistantSchema::field("integer", "Durée en minutes, optionnelle pour une tâche du catalogue")}},
                 QJsonArray{"tache"}),
-            declare("affecter_toutes",
+            AssistantSchema::declare("affecter_toutes",
                 "Donne automatiquement une tâche du catalogue, adaptée à sa spécialité, à chaque employé disponible sans tâche "
                 "en cours (capacité vérifiée).",
-                QJsonObject{{"specialite", field("string", "Optionnel : limiter à une spécialité")}}, QJsonArray{}),
-            declare("ajouter_employe", "Ajoute un employé.",
-                QJsonObject{{"nom", field("string", "Nom complet")}, {"email", field("string", "Adresse e-mail")},
-                    {"poste", field("string", "Poste")}, {"specialite", field("string", "Spécialité")},
-                    {"charge_base", field("integer", "Optionnel : charge de base en %")},
-                    {"disponible", field("boolean", "Optionnel : disponible")}},
+                QJsonObject{{"specialite", AssistantSchema::field("string", "Optionnel : limiter à une spécialité")}}, QJsonArray{}),
+            AssistantSchema::declare("ajouter_employe", "Ajoute un employé.",
+                QJsonObject{{"nom", AssistantSchema::field("string", "Nom complet")}, {"email", AssistantSchema::field("string", "Adresse e-mail")},
+                    {"poste", AssistantSchema::field("string", "Poste")}, {"specialite", AssistantSchema::field("string", "Spécialité")},
+                    {"charge_base", AssistantSchema::field("integer", "Optionnel : charge de base en %")},
+                    {"disponible", AssistantSchema::field("boolean", "Optionnel : disponible")}},
                 QJsonArray{"nom", "email", "poste", "specialite"}),
-            declare("modifier_employe", "Modifie la fiche d'un employé (seulement les champs donnés).",
-                QJsonObject{{"employe", field("string", Who)}, {"nom", field("string", "Nouveau nom")},
-                    {"email", field("string", "Nouvel e-mail")}, {"poste", field("string", "Nouveau poste")},
-                    {"specialite", field("string", "Nouvelle spécialité")},
-                    {"charge_base", field("integer", "Nouvelle charge de base en %")},
-                    {"disponible", field("boolean", "Disponibilité")}},
+            AssistantSchema::declare("modifier_employe", "Modifie la fiche d'un employé (seulement les champs donnés).",
+                QJsonObject{{"employe", AssistantSchema::field("string", AssistantSchema::Who)}, {"nom", AssistantSchema::field("string", "Nouveau nom")},
+                    {"email", AssistantSchema::field("string", "Nouvel e-mail")}, {"poste", AssistantSchema::field("string", "Nouveau poste")},
+                    {"specialite", AssistantSchema::field("string", "Nouvelle spécialité")},
+                    {"charge_base", AssistantSchema::field("integer", "Nouvelle charge de base en %")},
+                    {"disponible", AssistantSchema::field("boolean", "Disponibilité")}},
                 QJsonArray{"employe"}),
-            declare("supprimer_employe", "Supprime un employé.", QJsonObject{{"employe", field("string", Who)}},
+            AssistantSchema::declare("supprimer_employe", "Supprime un employé.", QJsonObject{{"employe", AssistantSchema::field("string", AssistantSchema::Who)}},
                 QJsonArray{"employe"}),
-            declare("traiter_revue", "Valide un dépôt ou demande une correction.",
-                QJsonObject{{"revue", field("string", "Nom de l'employé ou titre de la tâche déposée")},
-                    {"decision", field("string", "valider ou corriger")},
-                    {"note", field("integer", "Optionnel : note de 1 à 5 si validé")},
-                    {"commentaire", field("string", "Commentaire, obligatoire pour une correction")}},
+            AssistantSchema::declare("traiter_revue", "Valide un dépôt ou demande une correction.",
+                QJsonObject{{"revue", AssistantSchema::field("string", "Nom de l'employé ou titre de la tâche déposée")},
+                    {"decision", AssistantSchema::field("string", "valider ou corriger")},
+                    {"note", AssistantSchema::field("integer", "Optionnel : note de 1 à 5 si validé")},
+                    {"commentaire", AssistantSchema::field("string", "Commentaire, obligatoire pour une correction")}},
                 QJsonArray{"revue", "decision"})}}}};
     return list;
 }

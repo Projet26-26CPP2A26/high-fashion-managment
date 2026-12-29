@@ -8,8 +8,11 @@
 
 class QTimer;
 
-QColor statusColor(const QString &status);
-QStringList sessionAlerts(const WorkSession &session);
+class SessionStatus {
+public:
+    static QColor statusColor(const QString &status);
+    static QStringList sessionAlerts(const WorkSession &session);
+};
 
 class EmployeeTile : public QWidget {
 public:

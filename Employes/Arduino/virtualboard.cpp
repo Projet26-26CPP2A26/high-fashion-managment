@@ -15,28 +15,29 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-const QColor Gold("#e2cf9f"), Green("#7fc08a"), Red("#d9645a"), Amber("#e0a458"), Grey("#8f8c86");
+class BoardScreen {
+public:
+    static inline const QColor Gold{"#e2cf9f"}, Green{"#7fc08a"}, Red{"#d9645a"}, Amber{"#e0a458"}, Grey{"#8f8c86"};
 
-QFont tftFont(int size)
-{
-    QFont f("Inter");
-    f.setPixelSize(size == 1 ? 9 : int(7.6 * size) + 1);
-    f.setBold(size > 1);
-    return f;
-}
-
-void tftText(QPainter &p, double x, double y, double width, const QString &text, int size, const QColor &color)
-{
-    QFont f = tftFont(size);
-    while (size > 1 && QFontMetrics(f).horizontalAdvance(text) > width) {
-        f = tftFont(--size);
+    static QFont tftFont(int size)
+    {
+        QFont f("Inter");
+        f.setPixelSize(size == 1 ? 9 : int(7.6 * size) + 1);
+        f.setBold(size > 1);
+        return f;
     }
-    p.setFont(f);
-    p.setPen(color);
-    p.drawText(QRectF(x, y, width, 8 * size), Qt::AlignLeft | Qt::AlignVCenter, text);
-}
-}
+
+    static void tftText(QPainter &p, double x, double y, double width, const QString &text, int size, const QColor &color)
+    {
+        QFont f = tftFont(size);
+        while (size > 1 && QFontMetrics(f).horizontalAdvance(text) > width) {
+            f = tftFont(--size);
+        }
+        p.setFont(f);
+        p.setPen(color);
+        p.drawText(QRectF(x, y, width, 8 * size), Qt::AlignLeft | Qt::AlignVCenter, text);
+    }
+};
 
 VirtualBoard::VirtualBoard(QWidget *parent)
     : QWidget(parent)
@@ -73,7 +74,7 @@ VirtualBoard::VirtualBoard(QWidget *parent)
 
 void VirtualBoard::home()
 {
-    display(Gold, BadgeGlyph, QStringLiteral("POINTAGE"), QStringLiteral("Bonjour"), QStringLiteral("Badge au lecteur"));
+    display(BoardScreen::Gold, BadgeGlyph, QStringLiteral("POINTAGE"), QStringLiteral("Bonjour"), QStringLiteral("Badge au lecteur"));
 }
 
 void VirtualBoard::pace()
@@ -138,7 +139,7 @@ void VirtualBoard::present(const QString &)
     m_clock.start();
     m_card.go(1, Motion::Slow);
     m_tone.go(1, Motion::Base);
-    display(Gold, WaitGlyph, QStringLiteral("VÉRIFICATION"), QStringLiteral("Un instant"), QStringLiteral("Lecture du badge"));
+    display(BoardScreen::Gold, WaitGlyph, QStringLiteral("VÉRIFICATION"), QStringLiteral("Un instant"), QStringLiteral("Lecture du badge"));
 }
 
 void VirtualBoard::reply(const QString &line, bool sound)
@@ -157,27 +158,27 @@ void VirtualBoard::reply(const QString &line, bool sound)
     if (type == "IN" || type == "OUT") {
         m_mode = Accepted;
         m_door.go(1, Motion::Slow);
-        display(type == "IN" ? Green : Gold, ValidGlyph,
+        display(type == "IN" ? BoardScreen::Green : BoardScreen::Gold, ValidGlyph,
             type == "IN" ? QStringLiteral("BIENVENUE") : QStringLiteral("À BIENTÔT"), name,
             (type == "IN" ? QStringLiteral("Arrivée à ") : QStringLiteral("Travail ")) + info);
     } else if (type == "WAIT") {
         m_mode = Known;
-        display(Amber, KnownGlyph, QStringLiteral("DÉJÀ ENREGISTRÉ"), name, QStringLiteral("Déjà pointé"));
+        display(BoardScreen::Amber, KnownGlyph, QStringLiteral("DÉJÀ ENREGISTRÉ"), name, QStringLiteral("Déjà pointé"));
     } else if (type == "LU") {
         m_mode = Known;
-        display(Green, ValidGlyph, QStringLiteral("BADGE LU"), name, QStringLiteral("Voir l'écran"));
+        display(BoardScreen::Green, ValidGlyph, QStringLiteral("BADGE LU"), name, QStringLiteral("Voir l'écran"));
     } else if (type == "VIDE") {
         m_mode = Known;
-        display(Gold, ValidGlyph, QStringLiteral("BADGE FORMATÉ"), QStringLiteral("Carte vide"),
+        display(BoardScreen::Gold, ValidGlyph, QStringLiteral("BADGE FORMATÉ"), QStringLiteral("Carte vide"),
             QStringLiteral("Prête à associer"));
     } else if (type == "INSCRIT") {
         m_mode = Known;
-        display(Green, ValidGlyph, QStringLiteral("BADGE PROGRAMMÉ"), name, QStringLiteral("Carte prête"));
+        display(BoardScreen::Green, ValidGlyph, QStringLiteral("BADGE PROGRAMMÉ"), name, QStringLiteral("Carte prête"));
     } else if (type == "NO") {
-        display(Red, RefusedGlyph, QStringLiteral("ACCÈS REFUSÉ"), name.isEmpty() ? QStringLiteral("Badge inconnu") : name,
+        display(BoardScreen::Red, RefusedGlyph, QStringLiteral("ACCÈS REFUSÉ"), name.isEmpty() ? QStringLiteral("Badge inconnu") : name,
             QStringLiteral("Voir l'accueil"));
     } else {
-        display(Red, RefusedGlyph, QStringLiteral("BASE HORS LIGNE"), QStringLiteral("Erreur"), QStringLiteral("Réessayez"));
+        display(BoardScreen::Red, RefusedGlyph, QStringLiteral("BASE HORS LIGNE"), QStringLiteral("Erreur"), QStringLiteral("Réessayez"));
     }
 }
 
@@ -206,7 +207,7 @@ void VirtualBoard::paintEvent(QPaintEvent *)
     m_scale = module().height() / 216;
     paintModule(p);
     paintDoor(p);
-    paintReader(p, m_mode ? m_accent : Gold);
+    paintReader(p, m_mode ? m_accent : BoardScreen::Gold);
     paintCard(p);
 }
 
@@ -264,9 +265,9 @@ void VirtualBoard::paintTft(QPainter &p, const QRectF &screen)
     p.scale(screen.width() / 320.0, screen.height() / 240.0);
     p.setClipRect(QRectF(0, 0, 320, 240));
     p.fillRect(QRectF(0, 0, 320, 240), QColor("#1b1b1d"));
-    tftText(p, 16, 14, 100, QStringLiteral("AUREA"), 3, Gold);
-    tftText(p, 116, 24, 120, QStringLiteral("Atelier Velora"), 1, Grey);
-    p.setPen(QPen(Gold, 1));
+    BoardScreen::tftText(p, 16, 14, 100, QStringLiteral("AUREA"), 3, BoardScreen::Gold);
+    BoardScreen::tftText(p, 116, 24, 120, QStringLiteral("Atelier Velora"), 1, BoardScreen::Grey);
+    p.setPen(QPen(BoardScreen::Gold, 1));
     p.drawLine(QPointF(16, 48.5), QPointF(304, 48.5));
 
     const QRectF card(16.5, 60.5, 287, 131);
@@ -297,7 +298,7 @@ void VirtualBoard::paintTft(QPainter &p, const QRectF &screen)
         const int phase = int(m_clock.isValid() ? m_clock.elapsed() / 220 : 0) % 3;
         p.setPen(Qt::NoPen);
         for (int i = 0; i < 3; ++i) {
-            p.setBrush(i == phase ? Gold : QColor("#46443f"));
+            p.setBrush(i == phase ? BoardScreen::Gold : QColor("#46443f"));
             p.drawEllipse(QPointF(c.x() - 12 + i * 12, c.y()), 4, 4);
         }
     } else {
@@ -329,24 +330,24 @@ void VirtualBoard::paintTft(QPainter &p, const QRectF &screen)
 
     p.setOpacity(std::clamp(m_text.value(), 0.0, 1.0));
     p.translate(8 * (1 - reveal), 0);
-    tftText(p, 104, 84, 192, m_title, 2, m_accent);
-    tftText(p, 104, 108, 192, m_name, 3, QColor("#f3f0ea"));
-    tftText(p, 104, 146, 192, m_info, 2, Grey);
+    BoardScreen::tftText(p, 104, 84, 192, m_title, 2, m_accent);
+    BoardScreen::tftText(p, 104, 108, 192, m_name, 3, QColor("#f3f0ea"));
+    BoardScreen::tftText(p, 104, 146, 192, m_info, 2, BoardScreen::Grey);
     p.translate(-8 * (1 - reveal), 0);
     p.setOpacity(1);
 
     const bool open = m_door.value() > 0.5;
-    const QColor door = open ? Green : Grey;
+    const QColor door = open ? BoardScreen::Green : BoardScreen::Grey;
     p.setPen(QPen(door, 1.6));
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(QRectF(open ? 22 : 18, 206, 10, 14), 5, 5);
     p.setPen(Qt::NoPen);
     p.setBrush(door);
     p.drawRoundedRect(QRectF(16, 214, 14, 12), 2, 2);
-    tftText(p, 40, 212, 170, open ? QStringLiteral("Porte ouverte") : QStringLiteral("Porte fermée"), 2, door);
-    p.setBrush(Green);
+    BoardScreen::tftText(p, 40, 212, 170, open ? QStringLiteral("Porte ouverte") : QStringLiteral("Porte fermée"), 2, door);
+    p.setBrush(BoardScreen::Green);
     p.drawEllipse(QPointF(222, 219), 3, 3);
-    tftText(p, 232, 215, 80, QStringLiteral("Lecteur RFID"), 1, Grey);
+    BoardScreen::tftText(p, 232, 215, 80, QStringLiteral("Lecteur RFID"), 1, BoardScreen::Grey);
     p.restore();
 }
 

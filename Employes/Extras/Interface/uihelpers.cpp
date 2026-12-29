@@ -1,27 +1,26 @@
 #include "uihelpers.h"
 
-namespace UiHelpers {
-QString duration(int minutes)
+QString UiHelpers::duration(int minutes)
 {
     return QStringLiteral("%1 h %2").arg(minutes / 60).arg(minutes % 60, 2, 10, QChar('0'));
 }
 
-QString hm(const QTime &time)
+QString UiHelpers::hm(const QTime &time)
 {
     return time.isValid() ? time.toString("HH:mm") : QStringLiteral("—");
 }
 
-QString availability(const Employee &e)
+QString UiHelpers::availability(const Employee &e)
 {
     return e.available() ? QStringLiteral("Disponible") : QStringLiteral("Indisponible");
 }
 
-QString archived(const QString &name, int id)
+QString UiHelpers::archived(const QString &name, int id)
 {
     return id ? name : name + QStringLiteral(" (supprimé)");
 }
 
-void setupTable(QTableWidget *t, const QList<int> &widths)
+void UiHelpers::setupTable(QTableWidget *t, const QList<int> &widths)
 {
     t->verticalHeader()->hide();
     t->verticalHeader()->setDefaultSectionSize(42);
@@ -36,7 +35,7 @@ void setupTable(QTableWidget *t, const QList<int> &widths)
     }
 }
 
-QColor statusColor(const QString &text)
+QColor UiHelpers::statusColor(const QString &text)
 {
     if (text == QLatin1String("Disponible") || text == QStringLiteral("Terminée") || text == QStringLiteral("Terminé")
         || text == QLatin1String("Suffisante")) {
@@ -52,7 +51,7 @@ QColor statusColor(const QString &text)
     return QColor();
 }
 
-void addRow(QTableWidget *t, const QStringList &values, int id)
+void UiHelpers::addRow(QTableWidget *t, const QStringList &values, int id)
 {
     const int row = t->rowCount();
     t->insertRow(row);
@@ -67,7 +66,7 @@ void addRow(QTableWidget *t, const QStringList &values, int id)
     }
 }
 
-QString initials(const QString &name)
+QString UiHelpers::initials(const QString &name)
 {
     QString out;
     for (const QString &part : name.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
@@ -78,7 +77,7 @@ QString initials(const QString &name)
     return out.isEmpty() ? QStringLiteral("?") : out;
 }
 
-QPixmap barsImage(const QVector<BarRow> &rows, double maxValue, int width, int labelWidth, qreal ratio)
+QPixmap UiHelpers::barsImage(const QVector<BarRow> &rows, double maxValue, int width, int labelWidth, qreal ratio)
 {
     const int rowHeight = 30, height = std::max(70, int(rows.size()) * rowHeight + 6);
     QPixmap pixmap(int(width * ratio), int(height * ratio));
@@ -123,7 +122,7 @@ QPixmap barsImage(const QVector<BarRow> &rows, double maxValue, int width, int l
     return pixmap;
 }
 
-QPixmap hoursChartImage(
+QPixmap UiHelpers::hoursChartImage(
     const QVector<double> &values, const QStringList &labels, int width, int height, qreal ratio)
 {
     QPixmap pixmap(int(width * ratio), int(height * ratio));
@@ -193,19 +192,19 @@ QPixmap hoursChartImage(
     return pixmap;
 }
 
-bool confirm(QWidget *parent, const QString &text)
+bool UiHelpers::confirm(QWidget *parent, const QString &text)
 {
     return DialogSkin::ask(parent, "Confirmation", text, "Confirmer", "Annuler");
 }
 
-QString document(const QString &title, const QString &body)
+QString UiHelpers::document(const QString &title, const QString &body)
 {
     return QStringLiteral(
         "<html><body style='font-family:Inter,Segoe UI;font-size:9pt;color:#222'><h1>AUREA — %1</h1><p>Atelier de couture · %2</p>%3</body></html>")
         .arg(title.toHtmlEscaped(), QDate::currentDate().toString("dd/MM/yyyy"), body);
 }
 
-QString headers(const QStringList &values)
+QString UiHelpers::headers(const QStringList &values)
 {
     QString out = "<tr bgcolor='#e5d5a1'>";
     for (const auto &v : values) {
@@ -214,12 +213,11 @@ QString headers(const QStringList &values)
     return out + "</tr>";
 }
 
-QString htmlRow(const QStringList &values)
+QString UiHelpers::htmlRow(const QStringList &values)
 {
     QString out = "<tr>";
     for (const auto &v : values) {
         out += "<td>" + v.toHtmlEscaped() + "</td>";
     }
     return out + "</tr>";
-}
 }

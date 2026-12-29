@@ -29,20 +29,29 @@
 #include <dwmapi.h>
 #endif
 
-namespace Fx {
-int frameInterval(const QWidget *w);
-int ambientInterval(const QWidget *w);
-void installFrames();
-void steady(QWidget *w);
-void openWindow(QWidget *w);
-void shake(QWidget *w);
-void switchPage(QStackedWidget *stack, int index);
-void switchPage(QTabWidget *stack, int index);
+class Fx {
+public:
+    static int frameInterval(const QWidget *w);
+    static int ambientInterval(const QWidget *w);
+    static void installFrames();
+    static void steady(QWidget *w);
+    static void openWindow(QWidget *w);
+    static void shake(QWidget *w);
+    static void switchPage(QStackedWidget *stack, int index);
+    static void switchPage(QTabWidget *stack, int index);
 
-void countTo(QLabel *label, int value);
-void toast(QWidget *window, const QString &text);
-void navIndicator(QWidget *sidebar, const QVector<QPushButton *> &buttons);
-void glowButtons(QWidget *);
-void fullScreenKey(QWidget *window);
-void reveal(QWidget *w, int delay, int duration = Motion::Slow);
-}
+    static void countTo(QLabel *label, int value);
+    static void toast(QWidget *window, const QString &text);
+    static void navIndicator(QWidget *sidebar, const QVector<QPushButton *> &buttons);
+    static void glowButtons(QWidget *);
+    static void fullScreenKey(QWidget *window);
+    static void reveal(QWidget *w, int delay, int duration = Motion::Slow);
+
+private:
+    class Glow;
+    class FrameDriver;
+    static double refreshRate(const QScreen *screen);
+    static int ambientFor(const QScreen *screen);
+    template <class Pages>
+    static void animatePage(Pages *stack, int index);
+};

@@ -24,13 +24,14 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace {
-LoginDialog::Mode &storedMode()
-{
-    static LoginDialog::Mode mode = LoginDialog::Unset;
-    return mode;
-}
-}
+class LoginMode {
+public:
+    static LoginDialog::Mode &storedMode()
+    {
+        static LoginDialog::Mode mode = LoginDialog::Unset;
+        return mode;
+    }
+};
 
 LoginDialog::Role LoginDialog::authenticate(const QString &user, const QString &password)
 {
@@ -249,12 +250,12 @@ void LoginDialog::leave(int delay)
 
 LoginDialog::Mode LoginDialog::mode()
 {
-    return storedMode();
+    return LoginMode::storedMode();
 }
 
 void LoginDialog::setMode(Mode mode)
 {
-    storedMode() = mode;
+    LoginMode::storedMode() = mode;
 }
 
 QWidget *LoginDialog::createChoicePanel()

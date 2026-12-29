@@ -3,11 +3,12 @@
 #include <QString>
 #include <QStringList>
 
-namespace AssistantText {
-extern const char *const Host;
-extern const char *const Rules;
-extern const char *const Guide;
-extern const QString Welcome;
-extern const QStringList Suggestions;
-QJsonArray tools();
-}
+class AssistantText {
+public:
+    static const char *const Host;
+    static const char *const Rules;
+    static const char *const Guide;
+    static const QString Welcome;
+    static const QStringList Suggestions;
+    static QJsonArray tools();
+};

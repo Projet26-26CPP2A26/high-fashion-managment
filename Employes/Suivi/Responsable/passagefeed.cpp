@@ -14,68 +14,69 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-namespace {
-QColor kindColor(const QString &kind)
-{
-    return QColor(kind == "ARRIVEE" || kind == "RETOUR" ? "#7fc08a"
-            : kind == "REFUSE"                          ? "#e08f8f"
-            : kind == "PAUSE"                           ? "#e6c27a"
-                                                        : "#c9b27c");
-}
+class PassageStyle {
+public:
+    static QColor kindColor(const QString &kind)
+    {
+        return QColor(kind == "ARRIVEE" || kind == "RETOUR" ? "#7fc08a"
+                : kind == "REFUSE"                          ? "#e08f8f"
+                : kind == "PAUSE"                           ? "#e6c27a"
+                                                            : "#c9b27c");
+    }
 
-QString kindText(const AccessEntry &e)
-{
-    const bool office = e.via == "BADGE";
-    if (e.kind == "ARRIVEE") {
-        return office ? QStringLiteral("entrée par badge") : QStringLiteral("connexion par identifiant");
+    static QString kindText(const AccessEntry &e)
+    {
+        const bool office = e.via == "BADGE";
+        if (e.kind == "ARRIVEE") {
+            return office ? QStringLiteral("entrée par badge") : QStringLiteral("connexion par identifiant");
+        }
+        if (e.kind == "DEPART") {
+            return office ? QStringLiteral("sortie par badge") : QStringLiteral("déconnexion");
+        }
+        if (e.kind == "PAUSE") {
+            return QStringLiteral("sortie en pause");
+        }
+        if (e.kind == "RETOUR") {
+            return QStringLiteral("retour de pause");
+        }
+        return office ? QStringLiteral("badge refusé à l'entrée") : QStringLiteral("connexion refusée");
     }
-    if (e.kind == "DEPART") {
-        return office ? QStringLiteral("sortie par badge") : QStringLiteral("déconnexion");
-    }
-    if (e.kind == "PAUSE") {
-        return QStringLiteral("sortie en pause");
-    }
-    if (e.kind == "RETOUR") {
-        return QStringLiteral("retour de pause");
-    }
-    return office ? QStringLiteral("badge refusé à l'entrée") : QStringLiteral("connexion refusée");
-}
 
-QString kindShort(const QString &kind)
-{
-    if (kind == "ARRIVEE") {
-        return QStringLiteral("Arrivée");
+    static QString kindShort(const QString &kind)
+    {
+        if (kind == "ARRIVEE") {
+            return QStringLiteral("Arrivée");
+        }
+        if (kind == "DEPART") {
+            return QStringLiteral("Départ");
+        }
+        if (kind == "PAUSE") {
+            return QStringLiteral("Pause");
+        }
+        if (kind == "RETOUR") {
+            return QStringLiteral("Retour");
+        }
+        return QStringLiteral("Refusé");
     }
-    if (kind == "DEPART") {
-        return QStringLiteral("Départ");
-    }
-    if (kind == "PAUSE") {
-        return QStringLiteral("Pause");
-    }
-    if (kind == "RETOUR") {
-        return QStringLiteral("Retour");
-    }
-    return QStringLiteral("Refusé");
-}
 
-QString ago(const QDateTime &at)
-{
-    const qint64 s = at.secsTo(QDateTime::currentDateTime());
-    if (s < 15) {
-        return QStringLiteral("à l'instant");
+    static QString ago(const QDateTime &at)
+    {
+        const qint64 s = at.secsTo(QDateTime::currentDateTime());
+        if (s < 15) {
+            return QStringLiteral("à l'instant");
+        }
+        if (s < 60) {
+            return QStringLiteral("il y a %1 s").arg(s / 10 * 10);
+        }
+        if (s < 3600) {
+            return QStringLiteral("il y a %1 min").arg(s / 60);
+        }
+        if (at.date() == QDate::currentDate()) {
+            return QStringLiteral("il y a %1 h").arg(s / 3600);
+        }
+        return at.toString("dd/MM");
     }
-    if (s < 60) {
-        return QStringLiteral("il y a %1 s").arg(s / 10 * 10);
-    }
-    if (s < 3600) {
-        return QStringLiteral("il y a %1 min").arg(s / 60);
-    }
-    if (at.date() == QDate::currentDate()) {
-        return QStringLiteral("il y a %1 h").arg(s / 3600);
-    }
-    return at.toString("dd/MM");
-}
-}
+};
 
 PassageList::PassageList(QWidget *parent)
     : QWidget(parent)
@@ -231,7 +232,7 @@ void PassageList::paintEvent(QPaintEvent *event)
 
 void PassageList::paintRow(QPainter &p, const AccessEntry &e, const QRectF &row, double alpha, double shine) const
 {
-    const QColor color = kindColor(e.kind);
+    const QColor color = PassageStyle::kindColor(e.kind);
     const bool refused = e.kind == "REFUSE";
     p.save();
     p.setOpacity(alpha);
@@ -284,12 +285,12 @@ void PassageList::paintRow(QPainter &p, const AccessEntry &e, const QRectF &row,
     f.setWeight(QFont::Normal);
     p.setFont(f);
     p.setPen(QColor("#9a968d"));
-    const QString line = (e.via == "BADGE" ? QStringLiteral("Bureau · ") : QStringLiteral("En ligne · ")) + kindText(e)
+    const QString line = (e.via == "BADGE" ? QStringLiteral("Bureau · ") : QStringLiteral("En ligne · ")) + PassageStyle::kindText(e)
         + (e.detail.isEmpty() ? QString() : QStringLiteral(" · ") + e.detail);
     p.drawText(QRectF(left, row.top() + 29, space, 20), Qt::AlignVCenter,
         p.fontMetrics().elidedText(line, Qt::ElideRight, int(space)));
 
-    const QString pill = kindShort(e.kind);
+    const QString pill = PassageStyle::kindShort(e.kind);
     f.setPointSizeF(8.5);
     f.setWeight(QFont::DemiBold);
     p.setFont(f);
@@ -317,7 +318,7 @@ void PassageList::paintRow(QPainter &p, const AccessEntry &e, const QRectF &row,
     p.setFont(f);
     p.setPen(QColor("#77746e"));
     p.drawText(QRectF(right - 170, row.top() + 31, 170, 18), Qt::AlignRight | Qt::AlignVCenter,
-        e.at.toString("HH:mm:ss") + QStringLiteral(" · ") + ago(e.at));
+        e.at.toString("HH:mm:ss") + QStringLiteral(" · ") + PassageStyle::ago(e.at));
     p.restore();
 }
 

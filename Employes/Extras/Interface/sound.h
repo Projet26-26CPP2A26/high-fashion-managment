@@ -12,7 +12,8 @@
 #include <windows.h>
 #endif
 
-namespace Sound {
-void prepare();
-void play(const QString &name);
-}
+class Sound {
+public:
+    static void prepare();
+    static void play(const QString &name);
+};

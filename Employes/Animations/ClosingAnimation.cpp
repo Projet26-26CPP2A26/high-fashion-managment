@@ -9,8 +9,9 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-const char *Vertex = R"(#version 330 core
+class ClosingAnimationTools {
+public:
+    static inline const char *Vertex = R"(#version 330 core
 out vec2 uv;
 void main()
 {
@@ -20,7 +21,7 @@ void main()
 }
 )";
 
-const char *Fragment = R"(#version 330 core
+    static inline const char *Fragment = R"(#version 330 core
 in vec2 uv;
 out vec4 color;
 uniform sampler2D shot;
@@ -154,7 +155,7 @@ void main()
     color = vec4(min(result.rgb, vec3(result.a)), result.a);
 }
 )";
-}
+};
 
 QSurfaceFormat ClosingView::surface()
 {
@@ -304,8 +305,8 @@ void ClosingView::step()
 void ClosingView::initializeGL()
 {
     initializeOpenGLFunctions();
-    m_ready = m_program.addCacheableShaderFromSourceCode(QOpenGLShader::Vertex, Vertex)
-        && m_program.addCacheableShaderFromSourceCode(QOpenGLShader::Fragment, Fragment) && m_program.link() && m_vao.create();
+    m_ready = m_program.addCacheableShaderFromSourceCode(QOpenGLShader::Vertex, ClosingAnimationTools::Vertex)
+        && m_program.addCacheableShaderFromSourceCode(QOpenGLShader::Fragment, ClosingAnimationTools::Fragment) && m_program.link() && m_vao.create();
     if (!m_ready) {
         return;
     }

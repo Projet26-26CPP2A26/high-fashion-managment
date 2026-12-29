@@ -17,151 +17,152 @@
 #include <QVariantAnimation>
 #include <cmath>
 
-namespace {
-class Backdrop : public QWidget {
+class SkinWindows {
 public:
-    explicit Backdrop(QWidget *window)
-        : QWidget(window)
-    {
-        setGeometry(window->rect());
-        show();
-        raise();
-        go(0, 1, Motion::Base);
-    }
-    QVariantAnimation *go(qreal from, qreal to, int duration)
-    {
-        auto *a = new QVariantAnimation(this);
-        a->setDuration(duration);
-        a->setStartValue(from);
-        a->setEndValue(to);
-        a->setEasingCurve(QEasingCurve::OutCubic);
-        connect(a, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
-            m_level = v.toReal();
-            update();
-        });
-        a->start(QAbstractAnimation::DeleteWhenStopped);
-        return a;
-    }
-    void leave()
-    {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        connect(go(m_level, 0, Motion::Base), &QAbstractAnimation::finished, this, &QObject::deleteLater);
-    }
+    class Backdrop : public QWidget {
+    public:
+        explicit Backdrop(QWidget *window)
+            : QWidget(window)
+        {
+            setGeometry(window->rect());
+            show();
+            raise();
+            go(0, 1, Motion::Base);
+        }
+        QVariantAnimation *go(qreal from, qreal to, int duration)
+        {
+            auto *a = new QVariantAnimation(this);
+            a->setDuration(duration);
+            a->setStartValue(from);
+            a->setEndValue(to);
+            a->setEasingCurve(QEasingCurve::OutCubic);
+            connect(a, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+                m_level = v.toReal();
+                update();
+            });
+            a->start(QAbstractAnimation::DeleteWhenStopped);
+            return a;
+        }
+        void leave()
+        {
+            setAttribute(Qt::WA_TransparentForMouseEvents);
+            connect(go(m_level, 0, Motion::Base), &QAbstractAnimation::finished, this, &QObject::deleteLater);
+        }
 
-protected:
-    void paintEvent(QPaintEvent *) override
+    protected:
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter(this).fillRect(rect(), QColor(10, 10, 11, int(165 * m_level)));
+        }
+        void mousePressEvent(QMouseEvent *) override { }
+
+    private:
+        qreal m_level = 0;
+    };
+
+    class Ghost : public QWidget {
+    public:
+        Ghost(QWidget *window, const QPixmap &shot, const QRect &area)
+            : QWidget(window)
+            , m_shot(shot)
+            , m_area(area)
+        {
+            setAttribute(Qt::WA_TransparentForMouseEvents);
+            setGeometry(area.adjusted(-60, -60, 60, 60));
+            show();
+            raise();
+        }
+        QVariantAnimation *play(bool opening)
+        {
+            auto *a = new QVariantAnimation(this);
+            a->setDuration(opening ? Motion::Base : Motion::Quick);
+            a->setStartValue(0.0);
+            a->setEndValue(1.0);
+            connect(a, &QVariantAnimation::valueChanged, this, [this, opening](const QVariant &v) {
+                const double t = v.toReal();
+                const double out = 1 - std::pow(1 - t, 3);
+                m_scale = opening ? 0.96 + 0.04 * out : 1 - 0.03 * out;
+                m_alpha = opening ? std::min(1.0, t * 2.2) : 1 - out;
+                m_shift = opening ? 10 * (1 - out) : 6 * out;
+                update();
+            });
+            connect(a, &QAbstractAnimation::finished, this, &QObject::deleteLater);
+            a->start();
+            return a;
+        }
+
+    protected:
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.setOpacity(m_alpha);
+            p.translate(width() / 2.0, height() / 2.0 + m_shift);
+            p.scale(m_scale, m_scale);
+            p.drawPixmap(QPointF(-m_area.width() / 2.0, -m_area.height() / 2.0), m_shot);
+        }
+
+    private:
+        QPixmap m_shot;
+        QRect m_area;
+        double m_scale = 0.96, m_alpha = 0, m_shift = 10;
+    };
+
+    static int message(QWidget *parent, LivingIcon::Kind kind, const QString &title, const QString &text, const QString &yes,
+        const QString &no)
     {
-        QPainter(this).fillRect(rect(), QColor(10, 10, 11, int(165 * m_level)));
-    }
-    void mousePressEvent(QMouseEvent *) override { }
-
-private:
-    qreal m_level = 0;
-};
-
-class Ghost : public QWidget {
-public:
-    Ghost(QWidget *window, const QPixmap &shot, const QRect &area)
-        : QWidget(window)
-        , m_shot(shot)
-        , m_area(area)
-    {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(area.adjusted(-60, -60, 60, 60));
-        show();
-        raise();
-    }
-    QVariantAnimation *play(bool opening)
-    {
-        auto *a = new QVariantAnimation(this);
-        a->setDuration(opening ? Motion::Base : Motion::Quick);
-        a->setStartValue(0.0);
-        a->setEndValue(1.0);
-        connect(a, &QVariantAnimation::valueChanged, this, [this, opening](const QVariant &v) {
-            const double t = v.toReal();
-            const double out = 1 - std::pow(1 - t, 3);
-            m_scale = opening ? 0.96 + 0.04 * out : 1 - 0.03 * out;
-            m_alpha = opening ? std::min(1.0, t * 2.2) : 1 - out;
-            m_shift = opening ? 10 * (1 - out) : 6 * out;
-            update();
-        });
-        connect(a, &QAbstractAnimation::finished, this, &QObject::deleteLater);
-        a->start();
-        return a;
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.setOpacity(m_alpha);
-        p.translate(width() / 2.0, height() / 2.0 + m_shift);
-        p.scale(m_scale, m_scale);
-        p.drawPixmap(QPointF(-m_area.width() / 2.0, -m_area.height() / 2.0), m_shot);
-    }
-
-private:
-    QPixmap m_shot;
-    QRect m_area;
-    double m_scale = 0.96, m_alpha = 0, m_shift = 10;
-};
-
-int message(QWidget *parent, LivingIcon::Kind kind, const QString &title, const QString &text, const QString &yes,
-    const QString &no)
-{
-    QDialog dialog(parent);
-    dialog.setWindowTitle(title);
-    auto *box = new QVBoxLayout(&dialog);
-    box->setSpacing(22);
-    auto *row = new QHBoxLayout;
-    row->setSpacing(22);
-    row->addWidget(new LivingIcon(kind, 78), 0, Qt::AlignTop);
-    auto *texts = new QVBoxLayout;
-    texts->setSpacing(7);
-    auto *head = new QLabel(title);
-    head->setProperty("section", true);
-    auto *body = new QLabel(text);
-    body->setWordWrap(true);
-    body->setMinimumWidth(text.size() > 160 ? 440 : 270);
-    body->setStyleSheet("color:#cdbd92;");
-    for (QLabel *l : {head, body}) {
-        l->setTextFormat(Qt::PlainText);
-        texts->addWidget(l);
-    }
-    texts->addStretch();
-    row->addLayout(texts, 1);
-    box->addLayout(row);
-    auto *buttons = new QHBoxLayout;
-    buttons->addStretch();
-    if (!no.isEmpty()) {
-        auto *b = new QPushButton(no);
-        b->setAutoDefault(false);
-        QObject::connect(b, &QPushButton::clicked, &dialog, &QDialog::reject);
+        QDialog dialog(parent);
+        dialog.setWindowTitle(title);
+        auto *box = new QVBoxLayout(&dialog);
+        box->setSpacing(22);
+        auto *row = new QHBoxLayout;
+        row->setSpacing(22);
+        row->addWidget(new LivingIcon(kind, 78), 0, Qt::AlignTop);
+        auto *texts = new QVBoxLayout;
+        texts->setSpacing(7);
+        auto *head = new QLabel(title);
+        head->setProperty("section", true);
+        auto *body = new QLabel(text);
+        body->setWordWrap(true);
+        body->setMinimumWidth(text.size() > 160 ? 440 : 270);
+        body->setStyleSheet("color:#cdbd92;");
+        for (QLabel *l : {head, body}) {
+            l->setTextFormat(Qt::PlainText);
+            texts->addWidget(l);
+        }
+        texts->addStretch();
+        row->addLayout(texts, 1);
+        box->addLayout(row);
+        auto *buttons = new QHBoxLayout;
+        buttons->addStretch();
+        if (!no.isEmpty()) {
+            auto *b = new QPushButton(no);
+            b->setAutoDefault(false);
+            QObject::connect(b, &QPushButton::clicked, &dialog, &QDialog::reject);
+            buttons->addWidget(b);
+        }
+        auto *b = new QPushButton(yes);
+        b->setProperty("primary", true);
+        b->setDefault(true);
+        QObject::connect(b, &QPushButton::clicked, &dialog, &QDialog::accept);
         buttons->addWidget(b);
+        box->addLayout(buttons);
+        return DialogSkin::run(dialog);
     }
-    auto *b = new QPushButton(yes);
-    b->setProperty("primary", true);
-    b->setDefault(true);
-    QObject::connect(b, &QPushButton::clicked, &dialog, &QDialog::accept);
-    buttons->addWidget(b);
-    box->addLayout(buttons);
-    return DialogSkin::run(dialog);
-}
-}
+};
 
 bool DialogSkin::ask(QWidget *parent, const QString &title, const QString &text, const QString &yes, const QString &no)
 {
-    return message(parent, LivingIcon::Question, title, text, yes, no) == QDialog::Accepted;
+    return SkinWindows::message(parent, LivingIcon::Question, title, text, yes, no) == QDialog::Accepted;
 }
 
 void DialogSkin::info(QWidget *parent, const QString &title, const QString &text)
 {
-    message(parent, LivingIcon::Info, title, text, QStringLiteral("Compris"), QString());
+    SkinWindows::message(parent, LivingIcon::Info, title, text, QStringLiteral("Compris"), QString());
 }
 void DialogSkin::warn(QWidget *parent, const QString &title, const QString &text)
 {
-    message(parent, LivingIcon::Alert, title, text, QStringLiteral("Compris"), QString());
+    SkinWindows::message(parent, LivingIcon::Alert, title, text, QStringLiteral("Compris"), QString());
 }
 
 int DialogSkin::run(QDialog &dialog)
@@ -250,14 +251,14 @@ void DialogSkin::appear()
     if (!m_owner) {
         return;
     }
-    m_backdrop = new Backdrop(m_owner);
+    m_backdrop = new SkinWindows::Backdrop(m_owner);
     place();
     m_dialog->raise();
     const QPixmap shot = m_dialog->grab();
     auto *effect = new QGraphicsOpacityEffect(m_dialog);
     effect->setOpacity(0);
     m_dialog->setGraphicsEffect(effect);
-    auto *ghost = new Ghost(m_owner, shot, m_dialog->geometry());
+    auto *ghost = new SkinWindows::Ghost(m_owner, shot, m_dialog->geometry());
     QDialog *dialog = m_dialog;
     connect(ghost->play(true), &QAbstractAnimation::finished, dialog, [dialog] {
         dialog->setGraphicsEffect(nullptr);
@@ -270,10 +271,10 @@ void DialogSkin::disappear()
         return;
     }
     if (m_backdrop) {
-        static_cast<Backdrop *>(m_backdrop.data())->leave();
+        static_cast<SkinWindows::Backdrop *>(m_backdrop.data())->leave();
     }
     m_dialog->setGraphicsEffect(nullptr);
-    auto *ghost = new Ghost(m_owner, m_dialog->grab(), m_dialog->geometry());
+    auto *ghost = new SkinWindows::Ghost(m_owner, m_dialog->grab(), m_dialog->geometry());
     ghost->play(false);
 }
 

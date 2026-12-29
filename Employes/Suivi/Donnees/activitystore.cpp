@@ -9,18 +9,19 @@
 #include <QUuid>
 #include <QVariant>
 
-namespace {
-QString iso(const QDateTime &t)
-{
-    return t.isValid() ? t.toString(Qt::ISODate) : QString("");
-}
-QDateTime when(const QVariant &v)
-{
-    return QDateTime::fromString(v.toString(), Qt::ISODate);
-}
-}
+class StoreFormat {
+public:
+    static QString iso(const QDateTime &t)
+    {
+        return t.isValid() ? t.toString(Qt::ISODate) : QString("");
+    }
+    static QDateTime when(const QVariant &v)
+    {
+        return QDateTime::fromString(v.toString(), Qt::ISODate);
+    }
+};
 
-QString clockText(int s)
+QString WorkRules::clockText(int s)
 {
     s = qMax(0, s);
     return QStringLiteral("%1:%2:%3")
@@ -135,7 +136,7 @@ bool ActivityStore::hasLiveSession(const QString &name)
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare("SELECT COUNT(*) FROM sessions WHERE name=? AND logout='' AND last_seen>=?");
     q.addBindValue(name);
-    q.addBindValue(iso(QDateTime::currentDateTime().addSecs(-20)));
+    q.addBindValue(StoreFormat::iso(QDateTime::currentDateTime().addSecs(-20)));
     return run(q) && q.next() && q.value(0).toInt() > 0;
 }
 
@@ -162,7 +163,7 @@ bool ActivityStore::start(WorkSession &s)
     q.prepare(
         "INSERT INTO sessions(name,position,task,state,login,last_seen,logout,end_reason,work,pause,idle,off,via) VALUES(?,?,?,?,?,?,'','',0,0,0,0,?)");
     for (const QString &v :
-        {s.name, s.position, s.task, s.state, iso(s.login), iso(s.lastSeen), s.via.isNull() ? QString("") : s.via}) {
+        {s.name, s.position, s.task, s.state, StoreFormat::iso(s.login), StoreFormat::iso(s.lastSeen), s.via.isNull() ? QString("") : s.via}) {
         q.addBindValue(v);
     }
     if (!run(q)) {
@@ -178,7 +179,7 @@ bool ActivityStore::save(const WorkSession &s)
     q.prepare(
         "UPDATE sessions SET task=?,state=?,last_seen=?,logout=?,end_reason=?,work=?,pause=?,idle=?,off=? WHERE id=?");
     for (const QVariant &v : QVariantList{
-             s.task, s.state, iso(s.lastSeen), iso(s.logout), s.endReason, s.work, s.pause, s.idle, s.off, s.id}) {
+             s.task, s.state, StoreFormat::iso(s.lastSeen), StoreFormat::iso(s.logout), s.endReason, s.work, s.pause, s.idle, s.off, s.id}) {
         q.addBindValue(v);
     }
     return run(q);
@@ -188,7 +189,7 @@ bool ActivityStore::log(const WorkSession &s, const QString &text)
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare("INSERT INTO events(at,who,text) VALUES(?,?,?)");
-    for (const QString &v : {iso(QDateTime::currentDateTime()), s.name, text}) {
+    for (const QString &v : {StoreFormat::iso(QDateTime::currentDateTime()), s.name, text}) {
         q.addBindValue(v);
     }
     return run(q);
@@ -214,9 +215,9 @@ QVector<WorkSession> ActivityStore::sessions(const QDate &day)
         s.position = q.value(2).toString();
         s.task = q.value(3).toString();
         s.state = q.value(4).toString();
-        s.login = when(q.value(5));
-        s.lastSeen = when(q.value(6));
-        s.logout = when(q.value(7));
+        s.login = StoreFormat::when(q.value(5));
+        s.lastSeen = StoreFormat::when(q.value(6));
+        s.logout = StoreFormat::when(q.value(7));
         s.endReason = q.value(8).toString();
         s.work = q.value(9).toInt();
         s.pause = q.value(10).toInt();
@@ -239,7 +240,7 @@ QVector<ActivityEvent> ActivityStore::events(const QDate &day, const QString &wh
     q.addBindValue(who.isNull() ? QString("") : who);
     if (run(q)) {
         while (q.next()) {
-            list.append({when(q.value(0)), q.value(1).toString(), q.value(2).toString()});
+            list.append({StoreFormat::when(q.value(0)), q.value(1).toString(), q.value(2).toString()});
         }
     }
     return list;
@@ -285,7 +286,7 @@ bool ActivityStore::saveAttendance(const StoredAttendance &a)
     q.prepare("INSERT OR REPLACE INTO attendance(employee,day,arrival,departure,pause,saved_at) VALUES(?,?,?,?,?,?)");
     for (const QVariant &v : QVariantList{a.employeeId, a.day.toString(Qt::ISODate), a.arrival.toString("HH:mm"),
              a.departure.isValid() ? a.departure.toString("HH:mm") : QString(""), a.pause,
-             iso(QDateTime::currentDateTime())}) {
+             StoreFormat::iso(QDateTime::currentDateTime())}) {
         q.addBindValue(v);
     }
     return run(q);
@@ -306,13 +307,14 @@ QDateTime ActivityStore::manualAt(int employeeId, const QDate &day)
     q.prepare("SELECT saved_at FROM attendance WHERE employee=? AND day=? AND departure<>''");
     q.addBindValue(employeeId);
     q.addBindValue(day.toString(Qt::ISODate));
-    return run(q) && q.next() ? when(q.value(0)) : QDateTime::fromSecsSinceEpoch(0);
+    return run(q) && q.next() ? StoreFormat::when(q.value(0)) : QDateTime::fromSecsSinceEpoch(0);
 }
 
-namespace {
-const char *kTaskColumns =
-    "SELECT id,who,title,planned,spent,state,specialty,details,steps,steps_done,note,file,feedback,rating FROM tasks ";
-}
+class TaskColumns {
+public:
+    static inline const char *kTaskColumns =
+        "SELECT id,who,title,planned,spent,state,specialty,details,steps,steps_done,note,file,feedback,rating FROM tasks ";
+};
 
 QVector<WorkTask> ActivityStore::readTasks(QSqlQuery &q)
 {
@@ -344,7 +346,7 @@ QVector<WorkTask> ActivityStore::readTasks(QSqlQuery &q)
 QVector<WorkTask> ActivityStore::tasks(const QString &who)
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QString(kTaskColumns)
+    q.prepare(QString(TaskColumns::kTaskColumns)
         + "WHERE who=? AND (state<>2 OR substr(done_at,1,10)=?) "
           "ORDER BY CASE state WHEN 1 THEN 0 WHEN 4 THEN 1 WHEN 0 THEN 2 WHEN 3 THEN 3 ELSE 4 END, id");
     q.addBindValue(who);
@@ -355,7 +357,7 @@ QVector<WorkTask> ActivityStore::tasks(const QString &who)
 QVector<WorkTask> ActivityStore::pendingReviews()
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QString(kTaskColumns) + "WHERE state=3 ORDER BY id");
+    q.prepare(QString(TaskColumns::kTaskColumns) + "WHERE state=3 ORDER BY id");
     return readTasks(q);
 }
 
@@ -432,7 +434,7 @@ bool ActivityStore::review(int id, bool accept, int rating, const QString &feedb
     q.addBindValue(accept ? WorkTask::Done : WorkTask::Rework);
     q.addBindValue(accept ? rating : 0);
     q.addBindValue(feedback);
-    q.addBindValue(accept ? iso(QDateTime::currentDateTime()) : QString(""));
+    q.addBindValue(accept ? StoreFormat::iso(QDateTime::currentDateTime()) : QString(""));
     q.addBindValue(accept ? 1 : 0);
     q.addBindValue(id);
     return run(q) && q.numRowsAffected() == 1;
@@ -454,7 +456,7 @@ ReviewStats ActivityStore::reviewStats(const QString &who)
 QVector<WorkTask> ActivityStore::openTasks()
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QString(kTaskColumns) + "WHERE state<>2 ORDER BY id");
+    q.prepare(QString(TaskColumns::kTaskColumns) + "WHERE state<>2 ORDER BY id");
     return readTasks(q);
 }
 
@@ -462,7 +464,7 @@ bool ActivityStore::completeTask(int id)
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare("UPDATE tasks SET state=2, done_at=? WHERE id=? AND state<>2");
-    q.addBindValue(iso(QDateTime::currentDateTime()));
+    q.addBindValue(StoreFormat::iso(QDateTime::currentDateTime()));
     q.addBindValue(id);
     return run(q);
 }
@@ -481,8 +483,8 @@ int ActivityStore::insertSession(const WorkSession &s)
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare(
         "INSERT INTO sessions(name,position,task,state,login,last_seen,logout,end_reason,work,pause,idle,off,via) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
-    for (const QVariant &v : QVariantList{s.name, s.position, s.task, s.state, iso(s.login), iso(s.lastSeen),
-             iso(s.logout), s.endReason, s.work, s.pause, s.idle, s.off, s.via.isNull() ? QString("") : s.via}) {
+    for (const QVariant &v : QVariantList{s.name, s.position, s.task, s.state, StoreFormat::iso(s.login), StoreFormat::iso(s.lastSeen),
+             StoreFormat::iso(s.logout), s.endReason, s.work, s.pause, s.idle, s.off, s.via.isNull() ? QString("") : s.via}) {
         q.addBindValue(v);
     }
     return run(q) ? q.lastInsertId().toInt() : 0;
@@ -501,7 +503,7 @@ bool ActivityStore::logAt(const QString &who, const QString &text, const QDateTi
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare("INSERT INTO events(at,who,text) VALUES(?,?,?)");
-    for (const QString &v : {iso(at), who, text}) {
+    for (const QString &v : {StoreFormat::iso(at), who, text}) {
         q.addBindValue(v);
     }
     return run(q);
@@ -549,19 +551,20 @@ int ActivityStore::addEntry(const QString &who, const QString &label, const QStr
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare("INSERT INTO entries(at,who,label,via,kind,detail) VALUES(?,?,?,?,?,?)");
-    for (const QString &v : {iso(at.isValid() ? at : QDateTime::currentDateTime()), who, label, via, kind, detail}) {
+    for (const QString &v : {StoreFormat::iso(at.isValid() ? at : QDateTime::currentDateTime()), who, label, via, kind, detail}) {
         q.addBindValue(v.isNull() ? QString("") : v);
     }
     return run(q) ? q.lastInsertId().toInt() : 0;
 }
 
-namespace {
-AccessEntry readEntry(const QSqlQuery &q)
-{
-    return {q.value(0).toInt(), when(q.value(1)), q.value(2).toString(), q.value(3).toString(), q.value(4).toString(),
-        q.value(5).toString(), q.value(6).toString()};
-}
-}
+class EntryReader {
+public:
+    static AccessEntry readEntry(const QSqlQuery &q)
+    {
+        return {q.value(0).toInt(), StoreFormat::when(q.value(1)), q.value(2).toString(), q.value(3).toString(), q.value(4).toString(),
+            q.value(5).toString(), q.value(6).toString()};
+    }
+};
 
 QVector<AccessEntry> ActivityStore::entries(int limit, const QString &via, EntryFilter filter)
 {
@@ -578,7 +581,7 @@ QVector<AccessEntry> ActivityStore::entries(int limit, const QString &via, Entry
     q.addBindValue(limit);
     if (run(q)) {
         while (q.next()) {
-            list.append(readEntry(q));
+            list.append(EntryReader::readEntry(q));
         }
     }
     return list;
@@ -592,7 +595,7 @@ QVector<AccessEntry> ActivityStore::entriesAfter(int id)
     q.addBindValue(id);
     if (run(q)) {
         while (q.next()) {
-            list.append(readEntry(q));
+            list.append(EntryReader::readEntry(q));
         }
     }
     return list;

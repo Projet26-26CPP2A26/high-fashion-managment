@@ -1,6 +1,7 @@
 #pragma once
 #include "oraclecheck.h"
 
-namespace OracleCheck {
-Report runModules();
-}
+class OracleModuleCheck {
+public:
+    static OracleCheck::Report runModules();
+};

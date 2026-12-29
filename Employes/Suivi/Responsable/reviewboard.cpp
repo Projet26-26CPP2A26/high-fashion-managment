@@ -156,7 +156,7 @@ void ReviewBoard::reload()
         m_list->clear();
         for (const WorkTask &t : std::as_const(m_tasks)) {
             auto *item = new QListWidgetItem(
-                t.title + "\n" + m_board.displayName(t.who) + QStringLiteral(" · ") + clockText(t.spent), m_list);
+                t.title + "\n" + m_board.displayName(t.who) + QStringLiteral(" · ") + WorkRules::clockText(t.spent), m_list);
             item->setData(Qt::UserRole, t.id);
             if (t.id == keep) {
                 row = m_list->count() - 1;
@@ -190,8 +190,8 @@ void ReviewBoard::show(int id)
     const int gap = t.spent - t.planned;
     m_info->setText(m_board.displayName(t.who) + QStringLiteral(" · ") + t.details
         + QStringLiteral("\nTemps passé %1 · prévu %2 · %3")
-            .arg(clockText(t.spent), clockText(t.planned),
-                gap > 0 ? QStringLiteral("retard ") + clockText(gap) : QStringLiteral("dans les temps")));
+            .arg(WorkRules::clockText(t.spent), WorkRules::clockText(t.planned),
+                gap > 0 ? QStringLiteral("retard ") + WorkRules::clockText(gap) : QStringLiteral("dans les temps")));
     QStringList steps;
     for (int i = 0; i < t.steps.size(); ++i) {
         steps << (t.stepsDone & (1 << i) ? QStringLiteral("✓  ") : QStringLiteral("○  ")) + t.steps[i];

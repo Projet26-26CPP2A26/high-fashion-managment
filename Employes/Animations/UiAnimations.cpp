@@ -1,8 +1,7 @@
 #include "UiAnimations.h"
 #include <QAnimationDriver>
 
-namespace Fx {
-class Glow : public QObject {
+class Fx::Glow : public QObject {
 public:
     using QObject::QObject;
 
@@ -32,7 +31,7 @@ protected:
     }
 };
 
-class FrameDriver : public QAnimationDriver {
+class Fx::FrameDriver : public QAnimationDriver {
 public:
     FrameDriver(int interval, QObject *parent)
         : QAnimationDriver(parent)
@@ -60,35 +59,35 @@ private:
     QTimer m_timer;
 };
 
-static double refreshRate(const QScreen *screen)
+double Fx::refreshRate(const QScreen *screen)
 {
     return screen && screen->refreshRate() > 20 ? screen->refreshRate() : 60;
 }
 
-static int ambientFor(const QScreen *screen)
+int Fx::ambientFor(const QScreen *screen)
 {
     const double hz = refreshRate(screen);
     const int skip = std::max(1, int(hz / 60 + 0.5));
     return std::clamp(int(1000 * skip / hz + 0.5), 10, 33);
 }
 
-int frameInterval(const QWidget *w)
+int Fx::frameInterval(const QWidget *w)
 {
     return std::clamp(int(1000 / refreshRate(w->screen()) + 0.5), 7, 33);
 }
 
-int ambientInterval(const QWidget *w)
+int Fx::ambientInterval(const QWidget *w)
 {
     return ambientFor(w->screen());
 }
 
-void installFrames()
+void Fx::installFrames()
 {
     auto *driver = new FrameDriver(ambientFor(QGuiApplication::primaryScreen()), qApp);
     driver->install();
 }
 
-void steady(QWidget *w)
+void Fx::steady(QWidget *w)
 {
 #ifdef Q_OS_WIN
     const HWND handle = reinterpret_cast<HWND>(w->winId());
@@ -105,7 +104,7 @@ void steady(QWidget *w)
 #endif
 }
 
-void openWindow(QWidget *w)
+void Fx::openWindow(QWidget *w)
 {
     w->setWindowOpacity(0);
     auto *a = new QPropertyAnimation(w, "windowOpacity", w);
@@ -118,7 +117,7 @@ void openWindow(QWidget *w)
     });
 }
 
-void shake(QWidget *w)
+void Fx::shake(QWidget *w)
 {
     if (w->property("shaking").toBool()) {
         return;
@@ -137,7 +136,7 @@ void shake(QWidget *w)
 }
 
 template <class Pages>
-static void animatePage(Pages *stack, int index)
+void Fx::animatePage(Pages *stack, int index)
 {
     if (stack->currentIndex() == index) {
         return;
@@ -170,17 +169,17 @@ static void animatePage(Pages *stack, int index)
     a->start();
 }
 
-void switchPage(QStackedWidget *stack, int index)
+void Fx::switchPage(QStackedWidget *stack, int index)
 {
     animatePage(stack, index);
 }
 
-void switchPage(QTabWidget *stack, int index)
+void Fx::switchPage(QTabWidget *stack, int index)
 {
     animatePage(stack, index);
 }
 
-void countTo(QLabel *label, int value)
+void Fx::countTo(QLabel *label, int value)
 {
     const int from = label->property("count").toInt();
     if (from == value) {
@@ -200,7 +199,7 @@ void countTo(QLabel *label, int value)
     a->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
-void toast(QWidget *window, const QString &text)
+void Fx::toast(QWidget *window, const QString &text)
 {
     if (QLabel *old = window->findChild<QLabel *>("fxToast", Qt::FindDirectChildrenOnly)) {
         old->setObjectName(QString());
@@ -240,7 +239,7 @@ void toast(QWidget *window, const QString &text)
     });
 }
 
-void navIndicator(QWidget *sidebar, const QVector<QPushButton *> &buttons)
+void Fx::navIndicator(QWidget *sidebar, const QVector<QPushButton *> &buttons)
 {
     auto *pill = new QFrame(sidebar);
     pill->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -278,7 +277,7 @@ void navIndicator(QWidget *sidebar, const QVector<QPushButton *> &buttons)
     pill->hide();
 }
 
-void glowButtons(QWidget *)
+void Fx::glowButtons(QWidget *)
 {
     static QPointer<Glow> glow;
     if (glow) {
@@ -288,7 +287,7 @@ void glowButtons(QWidget *)
     qApp->installEventFilter(glow);
 }
 
-void fullScreenKey(QWidget *window)
+void Fx::fullScreenKey(QWidget *window)
 {
     QObject::connect(new QShortcut(QKeySequence(Qt::Key_F11), window), &QShortcut::activated, window, [window] {
         if (!window->isFullScreen()) {
@@ -302,7 +301,7 @@ void fullScreenKey(QWidget *window)
     });
 }
 
-void reveal(QWidget *w, int delay, int duration)
+void Fx::reveal(QWidget *w, int delay, int duration)
 {
     auto *effect = new QGraphicsOpacityEffect(w);
     effect->setOpacity(0);
@@ -323,5 +322,4 @@ void reveal(QWidget *w, int delay, int duration)
     QTimer::singleShot(delay, a, [a] {
         a->start();
     });
-}
 }

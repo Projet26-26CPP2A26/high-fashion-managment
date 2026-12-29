@@ -1,11 +1,12 @@
 #pragma once
 #include <QString>
 
-namespace OracleCheck {
-class Report {
+class OracleCheck {
 public:
-    bool ok = false;
-    QString text;
+    class Report {
+    public:
+        bool ok = false;
+        QString text;
+    };
+    static Report run();
 };
-Report run();
-}

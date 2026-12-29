@@ -69,7 +69,7 @@ protected:
             p.drawText(label, Qt::AlignCenter, QLocale().toString(QDate::currentDate().addDays(i - n + 1), "ddd d"));
             if (m_days[i] > 0) {
                 p.drawText(QRectF(label.left(), plot.bottom() - h - 20, slot, 18), Qt::AlignCenter,
-                    clockText(m_days[i]).left(5));
+                    WorkRules::clockText(m_days[i]).left(5));
             }
         }
     }
@@ -78,15 +78,16 @@ private:
     QVector<int> m_days;
 };
 
-namespace {
-QLabel *text(const QString &value, const char *role)
-{
-    auto *l = new QLabel(value);
-    l->setTextFormat(Qt::PlainText);
-    l->setProperty(role, true);
-    return l;
-}
-}
+class PopupText {
+public:
+    static QLabel *text(const QString &value, const char *role)
+    {
+        auto *l = new QLabel(value);
+        l->setTextFormat(Qt::PlainText);
+        l->setProperty(role, true);
+        return l;
+    }
+};
 
 EmployeePopup::EmployeePopup(ActivityBoard &board, ActivityStore &store, QWidget *window)
     : QWidget(window)
@@ -105,8 +106,8 @@ EmployeePopup::EmployeePopup(ActivityBoard &board, ActivityStore &store, QWidget
 
     auto *head = new QHBoxLayout;
     auto *titles = new QVBoxLayout;
-    m_name = text(QString(), "kpi");
-    m_job = text(QString(), "muted");
+    m_name = PopupText::text(QString(), "kpi");
+    m_job = PopupText::text(QString(), "muted");
     titles->setSpacing(2);
     titles->addWidget(m_name);
     titles->addWidget(m_job);
@@ -155,8 +156,8 @@ EmployeePopup::EmployeePopup(ActivityBoard &board, ActivityStore &store, QWidget
         frame->setProperty("card", true);
         auto *box = new QVBoxLayout(frame);
         box->setContentsMargins(16, 12, 16, 12);
-        box->addWidget(text(captions[i], "muted"));
-        m_values[i] = text(QString(), "section");
+        box->addWidget(PopupText::text(captions[i], "muted"));
+        m_values[i] = PopupText::text(QString(), "section");
         m_values[i]->setWordWrap(true);
         box->addWidget(m_values[i]);
         box->addStretch();
@@ -184,7 +185,7 @@ EmployeePopup::EmployeePopup(ActivityBoard &board, ActivityStore &store, QWidget
     form->addWidget(m_minutes);
     form->addWidget(send);
     tasksBox->addLayout(form);
-    m_notice = text(QString(), "muted");
+    m_notice = PopupText::text(QString(), "muted");
     m_notice->setStyleSheet("color:#f0b9bb");
     m_notice->hide();
     tasksBox->addWidget(m_notice);
@@ -218,7 +219,7 @@ EmployeePopup::EmployeePopup(ActivityBoard &board, ActivityStore &store, QWidget
     auto *weekBox = new QVBoxLayout(week);
     weekBox->setContentsMargins(0, 0, 0, 0);
     weekBox->addWidget(
-        text(QStringLiteral("Temps travaillé sur 7 jours · en rouge : heures supplémentaires"), "muted"));
+        PopupText::text(QStringLiteral("Temps travaillé sur 7 jours · en rouge : heures supplémentaires"), "muted"));
     m_week = new WeekChart;
     weekBox->addWidget(m_week, 1);
     m_pages->addWidget(week);
@@ -379,27 +380,27 @@ void EmployeePopup::refresh()
     }
     m_name->setText(e.name());
     m_job->setText(e.reference() + QStringLiteral(" · ") + e.position() + QStringLiteral(" · ") + e.specialty());
-    const QColor color = statusColor(s.status());
+    const QColor color = SessionStatus::statusColor(s.status());
     m_status->setText(QStringLiteral("●  ") + s.status());
     m_status->setStyleSheet("color:" + color.name() + ";font-weight:600");
     const ReviewStats stats = m_store.reviewStats(m_reference);
     const int left = WorkRules::Pause - s.pause;
     const QStringList values = {s.task.isEmpty() ? QStringLiteral("—") : s.task,
         s.taskPlanned > 0 ? QStringLiteral("%1 % · ").arg(int(s.taskSpent * 100LL / s.taskPlanned))
-                + clockText(s.taskSpent) + " / " + clockText(s.taskPlanned)
+                + WorkRules::clockText(s.taskSpent) + " / " + WorkRules::clockText(s.taskPlanned)
                           : QStringLiteral("—"),
         s.nextTask.isEmpty() ? QStringLiteral("—") : s.nextTask,
         QString::number(stats.accepted)
             + (stats.rating > 0 ? QStringLiteral(" · qualité %1/5 ★").arg(stats.rating, 0, 'f', 1) : QString()),
-        clockText(s.work)
+        WorkRules::clockText(s.work)
             + (s.login.isValid() ? QStringLiteral(" · arrivée ") + s.login.toString("HH:mm")
                         + (s.logout.isValid() ? QStringLiteral(", départ ") + s.logout.toString("HH:mm") : QString())
                                  : QString()),
-        clockText(s.work - WorkRules::Day),
+        WorkRules::clockText(s.work - WorkRules::Day),
         s.pause == 0 ? QStringLiteral("Pas encore prise")
                      : QStringLiteral("%1 min · ").arg(s.pause / 60)
                 + (left < 0 ? QStringLiteral("dépassée") : QStringLiteral("reste %1 min").arg(left / 60)),
-        clockText(s.idle) + " · " + clockText(s.off)};
+        WorkRules::clockText(s.idle) + " · " + WorkRules::clockText(s.off)};
     for (int i = 0; i < 8; ++i) {
         m_values[i]->setText(values[i]);
     }
@@ -440,7 +441,7 @@ void EmployeePopup::showTasks()
         delete item;
     }
     if (list.isEmpty()) {
-        m_tasks->addWidget(text(QStringLiteral("Aucune tâche affectée."), "muted"));
+        m_tasks->addWidget(PopupText::text(QStringLiteral("Aucune tâche affectée."), "muted"));
     }
     for (const WorkTask &t : list) {
         auto *frame = new QFrame;
@@ -452,8 +453,8 @@ void EmployeePopup::showTasks()
             done += (t.stepsDone >> i) & 1;
         }
         auto *box = new QVBoxLayout;
-        box->addWidget(text(t.title, "section"));
-        box->addWidget(text(QStringLiteral("Prévu %1 min").arg(t.planned / 60)
+        box->addWidget(PopupText::text(t.title, "section"));
+        box->addWidget(PopupText::text(QStringLiteral("Prévu %1 min").arg(t.planned / 60)
                 + (t.steps.isEmpty() ? QString() : QStringLiteral(" · étapes %1/%2").arg(done).arg(t.steps.size())),
             "muted"));
         auto *state = new QLabel(states.value(t.state)

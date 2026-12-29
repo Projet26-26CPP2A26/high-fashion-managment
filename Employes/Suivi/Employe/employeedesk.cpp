@@ -35,61 +35,62 @@
 #include <windows.h>
 #endif
 
-namespace {
-const QString kWork = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif");
-const QString kNoTask = QStringLiteral("Aucune tâche en cours");
-const int kIdleLimit = 60;
-const int kSleepGap = 30;
+class DeskWidgets {
+public:
+    static inline const QString kWork = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif");
+    static inline const QString kNoTask = QStringLiteral("Aucune tâche en cours");
+    static inline const int kIdleLimit = 60;
+    static inline const int kSleepGap = 30;
 
-int systemIdleSeconds()
-{
+    static int systemIdleSeconds()
+    {
 #ifdef Q_OS_WIN
-    LASTINPUTINFO info;
-    info.cbSize = sizeof(info);
-    if (GetLastInputInfo(&info)) {
-        return int((GetTickCount() - info.dwTime) / 1000);
-    }
+        LASTINPUTINFO info;
+        info.cbSize = sizeof(info);
+        if (GetLastInputInfo(&info)) {
+            return int((GetTickCount() - info.dwTime) / 1000);
+        }
 #endif
-    return 0;
-}
-
-QFrame *card(QLayout *content)
-{
-    auto *frame = new QFrame;
-    frame->setProperty("card", true);
-    content->setContentsMargins(20, 16, 20, 16);
-    frame->setLayout(content);
-    return frame;
-}
-
-QLabel *label(const QString &text, const char *role)
-{
-    auto *l = new QLabel(text);
-    l->setTextFormat(Qt::PlainText);
-    l->setProperty(role, true);
-    return l;
-}
-
-QLabel *statCard(QHBoxLayout *row, const QString &title, QLabel **info = nullptr)
-{
-    auto *box = new QVBoxLayout;
-    auto *value = label("00:00:00", "kpi");
-    box->addWidget(label(title, "muted"));
-    box->addWidget(value);
-    auto *note = label(QString(), "muted");
-    box->addWidget(note);
-    if (info) {
-        *info = note;
+        return 0;
     }
-    row->addWidget(card(box), 1);
-    return value;
-}
 
-QString minutesText(int seconds)
-{
-    return QStringLiteral("%1 min").arg((std::max(0, seconds) + 59) / 60);
-}
-}
+    static QFrame *card(QLayout *content)
+    {
+        auto *frame = new QFrame;
+        frame->setProperty("card", true);
+        content->setContentsMargins(20, 16, 20, 16);
+        frame->setLayout(content);
+        return frame;
+    }
+
+    static QLabel *label(const QString &text, const char *role)
+    {
+        auto *l = new QLabel(text);
+        l->setTextFormat(Qt::PlainText);
+        l->setProperty(role, true);
+        return l;
+    }
+
+    static QLabel *statCard(QHBoxLayout *row, const QString &title, QLabel **info = nullptr)
+    {
+        auto *box = new QVBoxLayout;
+        auto *value = label("00:00:00", "kpi");
+        box->addWidget(label(title, "muted"));
+        box->addWidget(value);
+        auto *note = label(QString(), "muted");
+        box->addWidget(note);
+        if (info) {
+            *info = note;
+        }
+        row->addWidget(card(box), 1);
+        return value;
+    }
+
+    static QString minutesText(int seconds)
+    {
+        return QStringLiteral("%1 min").arg((std::max(0, seconds) + 59) / 60);
+    }
+};
 
 EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const QString &via, QWidget *parent)
     : QMainWindow(parent)
@@ -111,8 +112,8 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     m_session.name = m_employee.reference();
     m_session.position = m_employee.position();
     m_session.via = via;
-    m_session.state = kWork;
-    m_session.task = kNoTask;
+    m_session.state = DeskWidgets::kWork;
+    m_session.task = DeskWidgets::kNoTask;
     m_session.login = m_session.lastSeen = m_last = QDateTime::currentDateTime();
     m_store.closeLostSessions(m_session.name);
     for (const WorkSession &s : m_store.sessions(m_session.login.date())) {
@@ -218,7 +219,7 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     m_pauseButton = new QPushButton;
     m_pauseButton->setObjectName("pause");
     m_pauseButton->setProperty("primary", true);
-    m_clockInfo = label(QString(), "muted");
+    m_clockInfo = DeskWidgets::label(QString(), "muted");
     auto *clockBox = new QVBoxLayout;
     clockBox->setSpacing(0);
     clockBox->addWidget(m_clock);
@@ -238,7 +239,7 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
     m_pages->addWidget(createTasksPage());
     m_pages->addWidget(createLogPage());
     main->addWidget(m_pages, 1);
-    m_notice = label(
+    m_notice = DeskWidgets::label(
         QStringLiteral("Transparence : le responsable RH voit vos heures, pauses, inactivité, tâches et l'état du PC. "
                        "Aucune capture d'écran, aucune frappe clavier n'est enregistrée."),
         "muted");
@@ -261,7 +262,7 @@ EmployeeDesk::EmployeeDesk(ActivityStore &store, const Employee &employee, const
         Qt::DirectConnection);
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
-        tick(QDateTime::currentDateTime(), systemIdleSeconds());
+        tick(QDateTime::currentDateTime(), DeskWidgets::systemIdleSeconds());
     });
     timer->start(1000);
     auto *sync = new QTimer(this);
@@ -299,14 +300,14 @@ QWidget *EmployeeDesk::createDayPage()
     m_taskName->setObjectName("taskName");
     m_taskName->setTextFormat(Qt::PlainText);
     m_taskName->setWordWrap(true);
-    m_taskInfo = label(QString(), "muted");
+    m_taskInfo = DeskWidgets::label(QString(), "muted");
     m_finishButton = new QPushButton(QStringLiteral("Déposer pour revue  ↗"));
     m_finishButton->setProperty("primary", true);
     m_finishButton->setMinimumWidth(220);
     info->addStretch();
-    info->addWidget(label(QStringLiteral("Tâche en cours"), "muted"));
+    info->addWidget(DeskWidgets::label(QStringLiteral("Tâche en cours"), "muted"));
     info->addWidget(m_taskName);
-    m_details = label(QString(), "muted");
+    m_details = DeskWidgets::label(QString(), "muted");
     m_details->setWordWrap(true);
     info->addWidget(m_details);
     info->addWidget(m_taskInfo);
@@ -323,7 +324,7 @@ QWidget *EmployeeDesk::createDayPage()
 
     m_dayRing = new ProgressRing(130);
     auto *day = new QVBoxLayout;
-    day->addWidget(label(QStringLiteral("Ma journée de 8 h"), "section"));
+    day->addWidget(DeskWidgets::label(QStringLiteral("Ma journée de 8 h"), "section"));
     day->addWidget(m_dayRing, 1);
 
     auto *next = new QVBoxLayout;
@@ -332,9 +333,9 @@ QWidget *EmployeeDesk::createDayPage()
     m_next->setObjectName("nextName");
     m_next->setTextFormat(Qt::PlainText);
     m_next->setWordWrap(true);
-    m_nextInfo = label(QString(), "muted");
+    m_nextInfo = DeskWidgets::label(QString(), "muted");
     m_nextButton = new QPushButton(QStringLiteral("Passer à cette tâche  ›"));
-    next->addWidget(label(QStringLiteral("Tâche suivante"), "muted"));
+    next->addWidget(DeskWidgets::label(QStringLiteral("Tâche suivante"), "muted"));
     next->addWidget(m_next);
     next->addWidget(m_nextInfo);
     next->addSpacing(4);
@@ -342,25 +343,25 @@ QWidget *EmployeeDesk::createDayPage()
 
     auto *right = new QVBoxLayout;
     right->setSpacing(14);
-    right->addWidget(card(day), 1);
-    right->addWidget(card(next));
+    right->addWidget(DeskWidgets::card(day), 1);
+    right->addWidget(DeskWidgets::card(next));
     auto *top = new QHBoxLayout;
     top->setSpacing(14);
-    top->addWidget(card(current), 5);
+    top->addWidget(DeskWidgets::card(current), 5);
     top->addLayout(right, 2);
     box->addLayout(top, 1);
 
     auto *stats = new QHBoxLayout;
     stats->setSpacing(14);
     stats->addWidget(timeCard(), 3);
-    m_idle = statCard(stats, QStringLiteral("Inactivité"));
-    m_done = statCard(stats, QStringLiteral("Tâches validées"), &m_quality);
+    m_idle = DeskWidgets::statCard(stats, QStringLiteral("Inactivité"));
+    m_done = DeskWidgets::statCard(stats, QStringLiteral("Tâches validées"), &m_quality);
     box->addLayout(stats);
     auto *timeline = new QVBoxLayout;
     m_timelines << new DayTimeline;
-    timeline->addWidget(label(QStringLiteral("Ma session en un coup d'œil"), "section"));
+    timeline->addWidget(DeskWidgets::label(QStringLiteral("Ma session en un coup d'œil"), "section"));
     timeline->addWidget(m_timelines.last());
-    box->addWidget(card(timeline));
+    box->addWidget(DeskWidgets::card(timeline));
 
     connect(m_finishButton, &QPushButton::clicked, this, &EmployeeDesk::openSubmit);
     connect(m_nextButton, &QPushButton::clicked, this, [this] {
@@ -394,9 +395,9 @@ QWidget *EmployeeDesk::createTasksPage()
     for (int i = 0; i < 4; ++i) {
         auto *column = new QVBoxLayout;
         auto *head = new QHBoxLayout;
-        auto *name = label(names[i], "section");
+        auto *name = DeskWidgets::label(names[i], "section");
         name->setStyleSheet("color:" + colors[i]);
-        m_counts[i] = label("0", "pill");
+        m_counts[i] = DeskWidgets::label("0", "pill");
         head->addWidget(name);
         head->addWidget(m_counts[i]);
         head->addStretch();
@@ -432,20 +433,20 @@ QWidget *EmployeeDesk::createLogPage()
     auto *stats = new QHBoxLayout;
     stats->setSpacing(14);
     stats->addWidget(timeCard(), 3);
-    m_idleToday = statCard(stats, QStringLiteral("Inactivité"));
+    m_idleToday = DeskWidgets::statCard(stats, QStringLiteral("Inactivité"));
     box->addLayout(stats);
 
     auto *timeline = new QVBoxLayout;
     m_timelines << new DayTimeline;
-    timeline->addWidget(label(QStringLiteral("Ma session en un coup d'œil"), "section"));
+    timeline->addWidget(DeskWidgets::label(QStringLiteral("Ma session en un coup d'œil"), "section"));
     timeline->addWidget(m_timelines.last());
-    box->addWidget(card(timeline));
+    box->addWidget(DeskWidgets::card(timeline));
 
     auto *journal = new QVBoxLayout;
     journal->setSpacing(10);
     auto *head = new QHBoxLayout;
     head->setSpacing(8);
-    head->addWidget(label(QStringLiteral("Journal"), "section"));
+    head->addWidget(DeskWidgets::label(QStringLiteral("Journal"), "section"));
     head->addStretch();
     m_log = new ActivityLog;
     auto *group = new QButtonGroup(this);
@@ -470,7 +471,7 @@ QWidget *EmployeeDesk::createLogPage()
     scroll->setWidget(m_log);
     scroll->setStyleSheet("QScrollArea,QScrollArea>QWidget>QWidget{background:transparent;}");
     journal->addWidget(scroll, 1);
-    box->addWidget(card(journal), 1);
+    box->addWidget(DeskWidgets::card(journal), 1);
     return page;
 }
 
@@ -492,7 +493,7 @@ void EmployeeDesk::togglePause()
     tick(QDateTime::currentDateTime(), 0);
     m_paused = !m_paused;
     setState(
-        m_paused ? kPause : kWork, m_paused ? QStringLiteral("Début de pause") : QStringLiteral("Reprise du travail"));
+        m_paused ? DeskWidgets::kPause : DeskWidgets::kWork, m_paused ? QStringLiteral("Début de pause") : QStringLiteral("Reprise du travail"));
     Fx::toast(this, m_paused ? QStringLiteral("Bonne pause !") : QStringLiteral("Chronomètre relancé"));
 }
 
@@ -539,7 +540,7 @@ void EmployeeDesk::loadTasks()
             m_current = t;
         }
     }
-    m_session.task = m_current.id ? m_current.title : kNoTask;
+    m_session.task = m_current.id ? m_current.title : DeskWidgets::kNoTask;
     if (!added.isEmpty()) {
         addLog(QStringLiteral("Nouvelle tâche reçue : ") + added);
         Fx::toast(this, QStringLiteral("Nouvelle tâche : ") + added);
@@ -626,7 +627,7 @@ bool EmployeeDesk::submitTask(const QString &note, const QString &file)
     }
     m_current = WorkTask();
     loadTasks();
-    setState(m_session.state, QStringLiteral("Dépôt pour revue : ") + done.title + " (" + clockText(done.spent) + ")");
+    setState(m_session.state, QStringLiteral("Dépôt pour revue : ") + done.title + " (" + WorkRules::clockText(done.spent) + ")");
     Fx::toast(this, QStringLiteral("Déposée : en attente de validation"));
     for (const WorkTask &t : std::as_const(m_tasks)) {
         if (t.state == WorkTask::Todo || t.state == WorkTask::Rework) {
@@ -657,17 +658,17 @@ void EmployeeDesk::showTasks()
         ++counts[c];
         auto *box = new QVBoxLayout;
         box->setSpacing(6);
-        auto *title = label(t.title, "section");
+        auto *title = DeskWidgets::label(t.title, "section");
         title->setWordWrap(true);
         box->addWidget(title);
-        auto *details = label(t.details, "muted");
+        auto *details = DeskWidgets::label(t.details, "muted");
         details->setWordWrap(true);
         box->addWidget(details);
         if (t.state == WorkTask::Done || t.state == WorkTask::Submitted) {
-            box->addWidget(label(QStringLiteral("Temps : ") + clockText(t.spent), "muted"));
+            box->addWidget(DeskWidgets::label(QStringLiteral("Temps : ") + WorkRules::clockText(t.spent), "muted"));
         } else {
-            box->addWidget(label(
-                QStringLiteral("Prévu ") + minutesText(t.planned) + QStringLiteral(" · %1 étapes").arg(t.steps.size()),
+            box->addWidget(DeskWidgets::label(
+                QStringLiteral("Prévu ") + DeskWidgets::minutesText(t.planned) + QStringLiteral(" · %1 étapes").arg(t.steps.size()),
                 "muted"));
             auto *progress = new QProgressBar;
             progress->setTextVisible(false);
@@ -677,12 +678,12 @@ void EmployeeDesk::showTasks()
             box->addWidget(progress);
         }
         if (t.state == WorkTask::Done) {
-            auto *stars = label(QString(t.rating, QChar(0x2605)) + QString(5 - t.rating, QChar(0x2606)), "section");
+            auto *stars = DeskWidgets::label(QString(t.rating, QChar(0x2605)) + QString(5 - t.rating, QChar(0x2606)), "section");
             stars->setStyleSheet("color:#f4d27a");
             box->addWidget(stars);
         }
         if (!t.feedback.isEmpty()) {
-            auto *feedback = label(QStringLiteral("« ") + t.feedback + QStringLiteral(" »"), "muted");
+            auto *feedback = DeskWidgets::label(QStringLiteral("« ") + t.feedback + QStringLiteral(" »"), "muted");
             feedback->setStyleSheet(t.state == WorkTask::Done ? "color:#7fc08a" : "color:#e3a06d");
             feedback->setWordWrap(true);
             box->addWidget(feedback);
@@ -701,7 +702,7 @@ void EmployeeDesk::showTasks()
                 Qt::QueuedConnection);
             box->addWidget(start);
         }
-        m_columns[c]->addWidget(card(box));
+        m_columns[c]->addWidget(DeskWidgets::card(box));
     }
     static const QStringList hints = {QStringLiteral("Plus rien à démarrer"), QStringLiteral("Démarrez une tâche"),
         QStringLiteral("Aucun dépôt en attente"), QStringLiteral("Vos tâches validées aujourd'hui")};
@@ -710,7 +711,7 @@ void EmployeeDesk::showTasks()
         if (counts[i]) {
             continue;
         }
-        auto *hint = label(hints[i], "muted");
+        auto *hint = DeskWidgets::label(hints[i], "muted");
         hint->setAlignment(Qt::AlignCenter);
         hint->setMinimumHeight(120);
         m_columns[i]->addWidget(hint);
@@ -734,15 +735,15 @@ void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
     }
     m_session.lastSeen = now;
     m_last = m_last.addSecs(delta);
-    if (delta > kSleepGap) {
+    if (delta > DeskWidgets::kSleepGap) {
         m_session.off += delta;
         track(QStringLiteral("PC hors ligne"), delta);
-        const QString text = QStringLiteral("PC en veille ou suspendu pendant ") + clockText(delta);
+        const QString text = QStringLiteral("PC en veille ou suspendu pendant ") + WorkRules::clockText(delta);
         addLog(text);
         m_store.log(m_session, text);
     } else if (m_paused) {
         m_session.pause += delta;
-        track(kPause, delta);
+        track(DeskWidgets::kPause, delta);
         if (!m_pauseWarned && m_basePause + m_session.pause > WorkRules::Pause) {
             m_pauseWarned = true;
             addLog(QStringLiteral("Pause dépassée"));
@@ -750,14 +751,14 @@ void EmployeeDesk::tick(const QDateTime &now, int idleSeconds)
             Fx::toast(this, QStringLiteral("Votre heure de pause est écoulée"));
         }
     } else {
-        const bool idle = idleSeconds >= kIdleLimit;
-        if (idle && m_session.state == kWork) {
-            setState(kIdle, QStringLiteral("Inactif (aucune activité clavier/souris)"));
-        } else if (!idle && m_session.state == kIdle) {
-            setState(kWork, QStringLiteral("Retour d'activité"));
+        const bool idle = idleSeconds >= DeskWidgets::kIdleLimit;
+        if (idle && m_session.state == DeskWidgets::kWork) {
+            setState(DeskWidgets::kIdle, QStringLiteral("Inactif (aucune activité clavier/souris)"));
+        } else if (!idle && m_session.state == DeskWidgets::kIdle) {
+            setState(DeskWidgets::kWork, QStringLiteral("Retour d'activité"));
         }
         (idle ? m_session.idle : m_session.work) += delta;
-        track(idle ? kIdle : kWork, delta);
+        track(idle ? DeskWidgets::kIdle : DeskWidgets::kWork, delta);
         if (!idle && m_current.id) {
             m_current.spent += delta;
         }
@@ -798,17 +799,17 @@ void EmployeeDesk::refresh()
     const int work = m_baseWork + m_session.work, pause = m_basePause + m_session.pause;
     const int workLeft = WorkRules::Day - work, pauseLeft = WorkRules::Pause - pause;
     for (TimeCard *t : std::as_const(m_times)) {
-        t->setTimes(work, pause, m_paused, m_session.state == kWork);
+        t->setTimes(work, pause, m_paused, m_session.state == DeskWidgets::kWork);
     }
-    m_clock->setText(m_elapsed ? clockText(work) : clockText(std::abs(workLeft)));
+    m_clock->setText(m_elapsed ? WorkRules::clockText(work) : WorkRules::clockText(std::abs(workLeft)));
     m_clockInfo->setText((m_elapsed             ? QStringLiteral("travaillé · pause ")
                                  : workLeft < 0 ? QStringLiteral("heures sup. · pause ")
                                                 : QStringLiteral("restant · pause "))
         + (m_elapsed            ? QStringLiteral("%1 min").arg(pause / 60)
                 : pauseLeft < 0 ? QStringLiteral("dépassée")
-                                : minutesText(pauseLeft)));
+                                : DeskWidgets::minutesText(pauseLeft)));
     m_state->setText(QStringLiteral("●  ") + m_session.state);
-    m_state->setStyleSheet("color:" + statusColor(m_session.state).name());
+    m_state->setStyleSheet("color:" + SessionStatus::statusColor(m_session.state).name());
     m_pauseButton->setText(m_paused ? QStringLiteral("Reprendre") : QStringLiteral("Pause"));
 
     m_taskName->setText(m_session.task);
@@ -825,8 +826,8 @@ void EmployeeDesk::refresh()
     const qreal ratio = m_current.planned > 0 ? m_current.spent / qreal(m_current.planned) : 0;
     m_taskRing->setValue(ratio, QStringLiteral("%1 %").arg(int(ratio * 100)), QStringLiteral("de la tâche"));
     m_taskInfo->setText(!m_current.id ? QStringLiteral("Choisissez une tâche dans « Mes tâches ».")
-            : left >= 0 ? clockText(m_current.spent) + QStringLiteral(" passées · reste ") + clockText(left)
-                        : clockText(m_current.spent) + QStringLiteral(" passées · dépassement de ") + clockText(-left));
+            : left >= 0 ? WorkRules::clockText(m_current.spent) + QStringLiteral(" passées · reste ") + WorkRules::clockText(left)
+                        : WorkRules::clockText(m_current.spent) + QStringLiteral(" passées · dépassement de ") + WorkRules::clockText(-left));
     m_taskInfo->setStyleSheet(left < 0 ? "color:#e08f8f" : "");
     m_dayRing->setValue(work / qreal(WorkRules::Day),
         QStringLiteral("%1 %").arg(std::min(100, int(work * 100LL / WorkRules::Day))), QStringLiteral("de la journée"));
@@ -840,11 +841,11 @@ void EmployeeDesk::refresh()
         }
     }
     m_next->setText(next ? next->title : QStringLiteral("Plus de tâche prévue"));
-    m_nextInfo->setText(next ? QStringLiteral("Durée prévue : ") + minutesText(next->planned)
+    m_nextInfo->setText(next ? QStringLiteral("Durée prévue : ") + DeskWidgets::minutesText(next->planned)
                              : QStringLiteral("Tout est déposé ou validé."));
     m_nextButton->setText(next ? QStringLiteral("Passer à cette tâche  ›") : QStringLiteral("Demander une tâche"));
-    m_idle->setText(clockText(m_session.idle));
-    m_idleToday->setText(clockText(m_session.idle));
+    m_idle->setText(WorkRules::clockText(m_session.idle));
+    m_idleToday->setText(WorkRules::clockText(m_session.idle));
     m_done->setText(QStringLiteral("%1 / %2").arg(done).arg(m_tasks.size()));
     if (m_current.id) {
         if (auto *bar = findChild<QProgressBar *>(QStringLiteral("task%1").arg(m_current.id))) {
@@ -893,7 +894,7 @@ void EmployeeDesk::finish(const QString &reason)
     if (m_finished) {
         return;
     }
-    tick(QDateTime::currentDateTime(), systemIdleSeconds());
+    tick(QDateTime::currentDateTime(), DeskWidgets::systemIdleSeconds());
     m_finished = true;
     if (m_current.id) {
         m_store.saveTaskTime(m_current.id, m_current.spent);
@@ -914,7 +915,7 @@ void EmployeeDesk::askBadge()
     dialog.setWindowTitle(QStringLiteral("Scannez votre badge"));
     auto *form = new QFormLayout(&dialog);
     auto *text = new QLabel(QStringLiteral("Pour quitter le bureau, présentez votre badge au lecteur.\nTravail aujourd'hui : ")
-        + clockText(m_baseWork + m_session.work));
+        + WorkRules::clockText(m_baseWork + m_session.work));
     text->setWordWrap(true);
     text->setMinimumWidth(320);
     form->addRow(text);
@@ -931,7 +932,7 @@ void EmployeeDesk::askBadge()
             } else {
                 BadgeLink::instance().sendWhenReady(QStringLiteral("BYE;")
                     + BadgeService::plain(m_employee.name().section(' ', 0, 0), 10) + QStringLiteral(";")
-                    + clockText(m_baseWork + m_session.work));
+                    + WorkRules::clockText(m_baseWork + m_session.work));
             }
             dialog.accept();
         });
@@ -976,7 +977,7 @@ void EmployeeDesk::closeEvent(QCloseEvent *event)
     }
     if (!m_finished) {
         if (!DialogSkin::ask(this, QStringLiteral("Terminer la journée ?"),
-                QStringLiteral("Travail aujourd'hui : ") + clockText(m_baseWork + m_session.work),
+                QStringLiteral("Travail aujourd'hui : ") + WorkRules::clockText(m_baseWork + m_session.work),
                 QStringLiteral("Terminer"), QStringLiteral("Continuer"))) {
             m_logout = false;
             event->ignore();

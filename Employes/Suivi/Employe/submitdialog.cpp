@@ -31,7 +31,7 @@ SubmitDialog::SubmitDialog(const WorkTask &task, QWidget *parent)
     title->setProperty("section", true);
     auto *info = new QLabel(QStringLiteral("%1 étapes validées · temps passé %2 (prévu %3)")
             .arg(task.steps.size())
-            .arg(clockText(task.spent), clockText(task.planned)));
+            .arg(WorkRules::clockText(task.spent), WorkRules::clockText(task.planned)));
     info->setProperty("muted", true);
     m_note = new QPlainTextEdit;
     m_note->setPlaceholderText(QStringLiteral("Compte rendu pour le responsable RH : ce qui a été fait, difficultés…"));

@@ -9,14 +9,15 @@
 #include <QSerialPort>
 #include <QTimer>
 
-namespace {
-bool appRunning()
-{
-    QLocalSocket socket;
-    socket.connectToServer(QStringLiteral("AUREA_integration_app"));
-    return socket.waitForConnected(150);
-}
-}
+class WatcherState {
+public:
+    static bool appRunning()
+    {
+        QLocalSocket socket;
+        socket.connectToServer(QStringLiteral("AUREA_integration_app"));
+        return socket.waitForConnected(150);
+    }
+};
 
 int BadgeWatcher::run(const QStringList &forward)
 {
@@ -40,7 +41,7 @@ int BadgeWatcher::run(const QStringList &forward)
         if (closing || (pause.isValid() && pause.elapsed() < 15000)) {
             return;
         }
-        if (appRunning()) {
+        if (WatcherState::appRunning()) {
             if (port.isOpen()) {
                 port.close();
             }

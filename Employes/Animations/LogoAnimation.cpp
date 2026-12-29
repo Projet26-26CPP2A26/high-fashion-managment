@@ -8,25 +8,26 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-double ease(double v)
-{
-    v = std::clamp(v, 0.0, 1.0);
-    return 1 - std::pow(1 - v, 3);
-}
-QTimer *pulse(QWidget *w, int interval)
-{
-    auto *timer = new QTimer(w);
-    timer->setTimerType(Qt::PreciseTimer);
-    QObject::connect(timer, &QTimer::timeout, w, [w] {
-        if (w->isVisible()) {
-            w->update();
-        }
-    });
-    timer->start(interval);
-    return timer;
-}
-}
+class LogoAnimationTools {
+public:
+    static double ease(double v)
+    {
+        v = std::clamp(v, 0.0, 1.0);
+        return 1 - std::pow(1 - v, 3);
+    }
+    static QTimer *pulse(QWidget *w, int interval)
+    {
+        auto *timer = new QTimer(w);
+        timer->setTimerType(Qt::PreciseTimer);
+        QObject::connect(timer, &QTimer::timeout, w, [w] {
+            if (w->isVisible()) {
+                w->update();
+            }
+        });
+        timer->start(interval);
+        return timer;
+    }
+};
 
 LivingIcon::LivingIcon(Kind kind, int size, QWidget *parent)
     : QWidget(parent)
@@ -35,7 +36,7 @@ LivingIcon::LivingIcon(Kind kind, int size, QWidget *parent)
     setFixedSize(size, size);
     setAttribute(Qt::WA_TransparentForMouseEvents);
     m_clock.start();
-    pulse(this, Fx::ambientInterval(this));
+    LogoAnimationTools::pulse(this, Fx::ambientInterval(this));
 }
 
 void LivingIcon::paintEvent(QPaintEvent *)
@@ -46,7 +47,7 @@ void LivingIcon::paintEvent(QPaintEvent *)
     const QColor color(m_kind == Alert ? "#e6a27a" : m_kind == Check ? "#7fc08a" : "#e2cf9f");
     p.translate(width() / 2.0, height() / 2.0);
     p.scale(k, k);
-    const double grow = (0.9 + 0.1 * ease(t / 0.4)), breath = 0.35;
+    const double grow = (0.9 + 0.1 * LogoAnimationTools::ease(t / 0.4)), breath = 0.35;
     QRadialGradient glow(0, 0, 35);
     QColor soft = color;
     soft.setAlpha(int(26 + 30 * breath));
@@ -61,7 +62,7 @@ void LivingIcon::paintEvent(QPaintEvent *)
         p.setPen(QPen(ring, i ? 1.1 : 1.7, Qt::SolidLine, Qt::RoundCap));
         const double radius = 27 + i * 5;
         p.drawArc(QRectF(-radius, -radius, radius * 2, radius * 2), int((t * (i ? -70 : 40) + i * 140) * 16),
-            int((m_kind == Empty ? 250 : 120 + 40 * breath) * 16 * ease(t / 0.8)));
+            int((m_kind == Empty ? 250 : 120 + 40 * breath) * 16 * LogoAnimationTools::ease(t / 0.8)));
     }
     p.scale(grow, grow);
     if (m_kind != Empty) {
@@ -71,7 +72,7 @@ void LivingIcon::paintEvent(QPaintEvent *)
         p.setBrush(soft);
         p.drawEllipse(QPointF(0, 0), 21, 21);
     }
-    const double draw = ease((t - 0.1) / 0.4);
+    const double draw = LogoAnimationTools::ease((t - 0.1) / 0.4);
     p.setPen(QPen(color, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     if (m_kind == Check) {

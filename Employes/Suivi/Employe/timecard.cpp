@@ -10,12 +10,13 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-QString hourMinute(int seconds)
-{
-    return QStringLiteral("%1 h %2").arg(seconds / 3600).arg(seconds / 60 % 60, 2, 10, QChar('0'));
-}
-}
+class CardFormat {
+public:
+    static QString hourMinute(int seconds)
+    {
+        return QStringLiteral("%1 h %2").arg(seconds / 3600).arg(seconds / 60 % 60, 2, 10, QChar('0'));
+    }
+};
 
 TimeCard::TimeCard(QWidget *parent)
     : QWidget(parent)
@@ -108,18 +109,18 @@ void TimeCard::paintEvent(QPaintEvent *)
     const int workLeft = WorkRules::Day - m_work, pauseLeft = WorkRules::Pause - m_pause;
     const bool extra = workLeft < 0, over = pauseLeft < 0;
     const double workRatio = m_work / double(WorkRules::Day), pauseRatio = m_pause / double(WorkRules::Pause);
-    const QString target = QStringLiteral(" sur ") + hourMinute(WorkRules::Day);
+    const QString target = QStringLiteral(" sur ") + CardFormat::hourMinute(WorkRules::Day);
     Half work, pause;
     if (back) {
-        work = {QStringLiteral("Temps travaillé"), clockText(m_work),
+        work = {QStringLiteral("Temps travaillé"), WorkRules::clockText(m_work),
             QStringLiteral("%1 %").arg(int(workRatio * 100)) + target, workRatio, false};
-        pause = {QStringLiteral("Pause prise"), clockText(m_pause),
-            over ? QStringLiteral("dépassée de %1").arg(clockText(-pauseLeft))
+        pause = {QStringLiteral("Pause prise"), WorkRules::clockText(m_pause),
+            over ? QStringLiteral("dépassée de %1").arg(WorkRules::clockText(-pauseLeft))
                  : QStringLiteral("sur 60 min autorisées"),
             pauseRatio, over};
     } else {
         work = {extra ? QStringLiteral("Heures supplémentaires") : QStringLiteral("Travail restant"),
-            clockText(std::abs(workLeft)),
+            WorkRules::clockText(std::abs(workLeft)),
             extra ? QStringLiteral("journée de 8 h terminée") : QStringLiteral("fin de la journée de 8 h"),
             extra ? 1 : 1 - workRatio, false};
         if (!extra) {
@@ -129,7 +130,7 @@ void TimeCard::paintEvent(QPaintEvent *)
                       .arg(QDateTime::currentDateTime().addSecs(workLeft + std::max(0, pauseLeft)).toString("HH:mm"));
         }
         pause = {over ? QStringLiteral("Pause dépassée") : QStringLiteral("Pause restante"),
-            clockText(std::abs(pauseLeft)),
+            WorkRules::clockText(std::abs(pauseLeft)),
             m_paused      ? QStringLiteral("pause en cours")
                 : m_pause ? QStringLiteral("%1 déjà pris")
                                 .arg(m_pause < 60 ? QStringLiteral("%1 s").arg(m_pause)

@@ -5,7 +5,6 @@
 #include "uihelpers.h"
 #include <QBuffer>
 
-using namespace UiHelpers;
 
 QString EmployeeModule::employeesHtml() const
 {
@@ -16,12 +15,12 @@ QString EmployeeModule::employeesHtml() const
                            ui->availabilityFilter->currentText().toHtmlEscaped(),
                            ui->positionFilter->currentText().toHtmlEscaped(),
                            ui->employeeSort->currentText().toHtmlEscaped());
-    body += headers({"ID", "Nom", "E-mail", "Poste", "Spécialité", "Embauche", "Disponibilité", "Charge"});
+    body += UiHelpers::headers({"ID", "Nom", "E-mail", "Poste", "Spécialité", "Embauche", "Disponibilité", "Charge"});
     for (const auto &e : filtered) {
-        body += htmlRow({e.reference(), e.name(), e.email(), e.position(), e.specialty(),
-            e.hired().toString("dd/MM/yyyy"), availability(e), QString::number(e.load()) + " %"});
+        body += UiHelpers::htmlRow({e.reference(), e.name(), e.email(), e.position(), e.specialty(),
+            e.hired().toString("dd/MM/yyyy"), UiHelpers::availability(e), QString::number(e.load()) + " %"});
     }
-    return document("Liste des employés", body + "</table>");
+    return UiHelpers::document("Liste des employés", body + "</table>");
 }
 
 QString EmployeeModule::statisticsHtml() const
@@ -45,15 +44,15 @@ QString EmployeeModule::statisticsHtml() const
         + " · Heures supplémentaires du mois : " + ui->statOvertimeValue->text() + "</p>";
     body += "<h3>Effectif par spécialité</h3>" + chart(ui->employeeChart);
     body += "<h3>Charge par employé</h3>" + chart(ui->loadChart);
-    body += "<table width='100%' cellpadding='6' border='1'>" + headers({"Catégorie", "Groupe", "Effectif"});
+    body += "<table width='100%' cellpadding='6' border='1'>" + UiHelpers::headers({"Catégorie", "Groupe", "Effectif"});
     for (int r = 0; r < ui->employeeStatsTable->rowCount(); ++r) {
         QStringList values;
         for (int c = 0; c < 3; ++c) {
             values.append(ui->employeeStatsTable->item(r, c)->text());
         }
-        body += htmlRow(values);
+        body += UiHelpers::htmlRow(values);
     }
-    return document("Statistiques des employés", body + "</table>");
+    return UiHelpers::document("Statistiques des employés", body + "</table>");
 }
 
 void EmployeeModule::exportPdf(bool statistics)
@@ -88,12 +87,12 @@ void EmployeeModule::updateStatistics()
     }
     ui->employeeStatsTable->setRowCount(0);
     for (auto i = specialties.cbegin(); i != specialties.cend(); ++i) {
-        addRow(ui->employeeStatsTable, {"Spécialité", i.key(), QString::number(i.value())});
+        UiHelpers::addRow(ui->employeeStatsTable, {"Spécialité", i.key(), QString::number(i.value())});
     }
-    addRow(ui->employeeStatsTable, {"Disponibilité", "Disponible", QString::number(available)});
-    addRow(ui->employeeStatsTable, {"Disponibilité", "Indisponible", QString::number(employees.size() - available)});
+    UiHelpers::addRow(ui->employeeStatsTable, {"Disponibilité", "Disponible", QString::number(available)});
+    UiHelpers::addRow(ui->employeeStatsTable, {"Disponibilité", "Indisponible", QString::number(employees.size() - available)});
     for (auto i = positions.cbegin(); i != positions.cend(); ++i) {
-        addRow(ui->employeeStatsTable, {"Poste", i.key(), QString::number(i.value())});
+        UiHelpers::addRow(ui->employeeStatsTable, {"Poste", i.key(), QString::number(i.value())});
     }
     ui->employeeStatsSummary->setText(QStringLiteral("%1 employé(s) · %2 disponible(s) · %3 indisponible(s)")
             .arg(employees.size())
@@ -124,23 +123,23 @@ void EmployeeModule::updateStatistics()
     std::stable_sort(bySpecialty.begin(), bySpecialty.end(), [](const auto &a, const auto &b) {
         return a.second > b.second;
     });
-    QVector<BarRow> specialtyRows;
+    QVector<UiHelpers::BarRow> specialtyRows;
     int most = 1;
     for (const auto &s : bySpecialty) {
         most = std::max(most, s.second);
-        specialtyRows.append(BarRow{s.first, double(s.second), QString::number(s.second), false});
+        specialtyRows.append(UiHelpers::BarRow{s.first, double(s.second), QString::number(s.second), false});
     }
     QVector<Employee> byLoad = employees;
     std::stable_sort(byLoad.begin(), byLoad.end(), [](const Employee &a, const Employee &b) {
         return a.load() > b.load();
     });
-    QVector<BarRow> loadRows;
+    QVector<UiHelpers::BarRow> loadRows;
     for (const auto &e : byLoad) {
-        loadRows.append(BarRow{e.name(), double(e.load()), QStringLiteral("%1 %").arg(e.load()), e.load() >= 90});
+        loadRows.append(UiHelpers::BarRow{e.name(), double(e.load()), QStringLiteral("%1 %").arg(e.load()), e.load() >= 90});
     }
     const qreal ratio = devicePixelRatioF();
-    ui->employeeChart->setPixmap(barsImage(specialtyRows, most, std::max(320, ui->employeeChart->width()), 150, ratio));
-    ui->loadChart->setPixmap(barsImage(loadRows, 100, std::max(320, ui->loadChart->width()), 120, ratio));
+    ui->employeeChart->setPixmap(UiHelpers::barsImage(specialtyRows, most, std::max(320, ui->employeeChart->width()), 150, ratio));
+    ui->loadChart->setPixmap(UiHelpers::barsImage(loadRows, 100, std::max(320, ui->loadChart->width()), 120, ratio));
 }
 
 void EmployeeModule::updateHoursChart()
@@ -158,5 +157,5 @@ void EmployeeModule::updateHoursChart()
         }
     }
     const int width = std::max(420, ui->hoursChart->width()), height = 210;
-    ui->hoursChart->setPixmap(hoursChartImage(hours, labels, width, height, devicePixelRatioF()));
+    ui->hoursChart->setPixmap(UiHelpers::hoursChartImage(hours, labels, width, height, devicePixelRatioF()));
 }

@@ -4,7 +4,6 @@
 #include "icons.h"
 #include "uihelpers.h"
 
-using namespace UiHelpers;
 
 void EmployeeModule::refreshEmployees()
 {
@@ -52,9 +51,9 @@ void EmployeeModule::refreshEmployees()
     });
     ui->employeesTable->setRowCount(0);
     for (const auto &e : filtered) {
-        addRow(ui->employeesTable,
+        UiHelpers::addRow(ui->employeesTable,
             {e.reference(), e.name(), e.email(), e.position(), e.specialty(), e.hired().toString("dd/MM/yyyy"),
-                availability(e), QString::number(e.load()) + " %"},
+                UiHelpers::availability(e), QString::number(e.load()) + " %"},
             e.id());
     }
     ui->employeeCount->setText(QStringLiteral("%1 sur %2 employé(s)").arg(filtered.size()).arg(employees.size()));
@@ -152,7 +151,7 @@ void EmployeeModule::deleteEmployee()
     if (!e.id()) {
         return;
     }
-    if (confirm(this, "Supprimer " + e.name() + " ? Ses tâches de production seront supprimées avec lui.")) {
+    if (UiHelpers::confirm(this, "Supprimer " + e.name() + " ? Ses tâches de production seront supprimées avec lui.")) {
         report(repo.deleteEmployee(e.id()), "Employé supprimé.");
     }
 }

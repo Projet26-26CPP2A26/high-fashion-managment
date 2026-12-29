@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-QColor statusColor(const QString &s)
+QColor SessionStatus::statusColor(const QString &s)
 {
     if (s == QStringLiteral("Actif")) {
         return QColor("#7fc08a");
@@ -28,7 +28,7 @@ QColor statusColor(const QString &s)
     return QColor("#8f8c86");
 }
 
-QStringList sessionAlerts(const WorkSession &s)
+QStringList SessionStatus::sessionAlerts(const WorkSession &s)
 {
     QStringList out;
     if (s.status() == QStringLiteral("PC hors ligne")) {
@@ -128,7 +128,7 @@ void EmployeeTile::setSession(const WorkSession &s, bool selected)
     m_session = s;
     m_status = status;
     m_selected = selected;
-    m_alerts = sessionAlerts(s);
+    m_alerts = SessionStatus::sessionAlerts(s);
     const qreal progress = s.taskPlanned > 0 ? std::min(1.0, s.taskSpent / qreal(s.taskPlanned)) : 0;
     const qreal day = std::min(1.0, s.work / qreal(WorkRules::Day));
     if (std::abs(progress - m_toProgress) > 0.004 || std::abs(day - m_toDay) > 0.004) {
@@ -147,7 +147,7 @@ void EmployeeTile::paintEvent(QPaintEvent *event)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QColor color = statusColor(m_status);
+    const QColor color = SessionStatus::statusColor(m_status);
     p.setOpacity(m_enter);
     p.translate(0, 10 * (1 - m_enter));
     const qreal lift = 1 * m_hover;
@@ -233,7 +233,7 @@ void EmployeeTile::paintEvent(QPaintEvent *event)
     p.setBrush(color);
     p.drawEllipse(QPointF(x + 13, y + 82), 3.2, 3.2);
     text(QRect(x + 23, y + 70, 92, 24), m_status, color, 9, QFont::DemiBold, Qt::AlignLeft);
-    text(QRect(right - 110, y + 68, 110, 28), clockText(m_session.work), QColor("#f4e7bc"), 14, QFont::Bold,
+    text(QRect(right - 110, y + 68, 110, 28), WorkRules::clockText(m_session.work), QColor("#f4e7bc"), 14, QFont::Bold,
         Qt::AlignRight);
 
     const bool late = m_session.taskPlanned > 0 && m_session.taskSpent > m_session.taskPlanned;
@@ -439,7 +439,7 @@ void DayTimeline::paintEvent(QPaintEvent *)
     qreal x = 0;
     for (const auto &part : m_parts) {
         const qreal w = total ? track.width() * part.second / total : 0;
-        p.fillRect(QRectF(x, track.top(), w + 0.5, track.height()), statusColor(part.first));
+        p.fillRect(QRectF(x, track.top(), w + 0.5, track.height()), SessionStatus::statusColor(part.first));
         x += w;
     }
     p.restore();
@@ -450,7 +450,7 @@ void DayTimeline::paintEvent(QPaintEvent *)
     for (const QString &s : {QStringLiteral("Actif"), QStringLiteral("En pause"), QStringLiteral("Inactif"),
              QStringLiteral("PC hors ligne")}) {
         p.setPen(Qt::NoPen);
-        p.setBrush(statusColor(s));
+        p.setBrush(SessionStatus::statusColor(s));
         p.drawEllipse(QPointF(lx + 4, 46), 4, 4);
         p.setPen(QColor("#b9b4a8"));
         p.drawText(QPointF(lx + 14, 50), s);

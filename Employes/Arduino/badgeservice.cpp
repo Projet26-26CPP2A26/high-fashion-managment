@@ -13,22 +13,23 @@ QString BadgeService::normalize(const QString &uid)
     return valid.match(out).hasMatch() ? out : QString();
 }
 
-namespace {
-QString &adminBadge()
-{
-    static QString uid;
-    return uid;
-}
-}
+class AdminBadge {
+public:
+    static QString &adminBadge()
+    {
+        static QString uid;
+        return uid;
+    }
+};
 
 QString BadgeService::admin()
 {
-    return adminBadge();
+    return AdminBadge::adminBadge();
 }
 
 void BadgeService::setAdmin(const QString &uid)
 {
-    adminBadge() = uid;
+    AdminBadge::adminBadge() = uid;
 }
 
 QString BadgeService::cardName(const QString &uid)

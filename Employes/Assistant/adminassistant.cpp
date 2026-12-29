@@ -26,104 +26,104 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace AssistantText;
 
-namespace {
-const QString Style = QStringLiteral(
-    "QFrame#assistantPanel { background: #1f1f22; border: 1px solid #3a3427; border-radius: 16px; }"
-    "QFrame#assistantHead { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #262320, stop:1 #1f1f22); "
-    "border: none; border-bottom: 1px solid #2c2c30; border-top-left-radius: 16px; border-top-right-radius: 16px; }"
-    "QLabel#assistantAvatar { border-radius: 19px; "
-    "background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
-    "QLabel#assistantTitle { font-family: 'Cormorant Garamond', 'Georgia'; font-size: 16pt; font-weight: 600; "
-    "color: #e2cf9f; }"
-    "QLabel#assistantNote { color: #8f8c86; font-size: 8pt; }"
-    "QWidget#assistantThread { background: transparent; }"
-    "QLabel[bubble=\"mine\"] { color: #1c1c1e; border-radius: 12px; border-bottom-right-radius: 4px; "
-    "padding: 9px 12px; "
-    "background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
-    "QLabel[bubble=\"ai\"] { color: #f3f0ea; background: #29292c; border: 1px solid #36363a; border-radius: 12px; "
-    "border-bottom-left-radius: 4px; padding: 9px 12px; }"
-    "QLabel[bubble=\"typing\"] { background: #29292c; border: 1px solid #36363a; border-radius: 12px; "
-    "border-bottom-left-radius: 4px; padding: 8px 12px; }"
-    "QLabel[bubble=\"error\"] { color: #f0b9bb; background: #3a2a2e; border: 1px solid #5e3d44; border-radius: 12px; "
-    "padding: 9px 12px; }"
-    "QPushButton[chip=\"true\"] { text-align: left; background: #242427; border: 1px solid #36363a; border-radius: 10px; "
-    "padding: 8px 12px; font-weight: 500; color: #d9d4c8; }"
-    "QPushButton[chip=\"true\"]:hover { border-color: #c9b27c; color: #fff7e0; background: #2a2a2d; }"
-    "QPushButton[round=\"true\"] { background: transparent; border: none; border-radius: 15px; padding: 0; }"
-    "QPushButton[round=\"true\"]:hover { background: #2e2c28; }"
-    "QPushButton[round=\"true\"]:pressed { background: #3a3427; }"
-    "QFrame#assistantCard { background: #24221e; border: 1px solid #5a4d33; border-radius: 12px; }"
-    "QFrame#assistantCard QLabel { background: transparent; border: none; color: #f3f0ea; }"
-    "QLabel#cardTitle { color: #c9b27c; font-size: 8pt; font-weight: 700; }"
-    "QFrame#assistantAlert { background: #2a2520; border: 1px solid #5a4430; border-left: 3px solid #e0a458; "
-    "border-radius: 12px; }"
-    "QFrame#assistantAlert QLabel { background: transparent; border: none; color: #f3f0ea; }"
-    "QLabel#alertTitle { color: #e0a458; font-size: 8pt; font-weight: 700; }");
+class AssistantIcons {
+public:
+    static inline const QString Style = QStringLiteral(
+        "QFrame#assistantPanel { background: #1f1f22; border: 1px solid #3a3427; border-radius: 16px; }"
+        "QFrame#assistantHead { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #262320, stop:1 #1f1f22); "
+        "border: none; border-bottom: 1px solid #2c2c30; border-top-left-radius: 16px; border-top-right-radius: 16px; }"
+        "QLabel#assistantAvatar { border-radius: 19px; "
+        "background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
+        "QLabel#assistantTitle { font-family: 'Cormorant Garamond', 'Georgia'; font-size: 16pt; font-weight: 600; "
+        "color: #e2cf9f; }"
+        "QLabel#assistantNote { color: #8f8c86; font-size: 8pt; }"
+        "QWidget#assistantThread { background: transparent; }"
+        "QLabel[bubble=\"mine\"] { color: #1c1c1e; border-radius: 12px; border-bottom-right-radius: 4px; "
+        "padding: 9px 12px; "
+        "background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
+        "QLabel[bubble=\"ai\"] { color: #f3f0ea; background: #29292c; border: 1px solid #36363a; border-radius: 12px; "
+        "border-bottom-left-radius: 4px; padding: 9px 12px; }"
+        "QLabel[bubble=\"typing\"] { background: #29292c; border: 1px solid #36363a; border-radius: 12px; "
+        "border-bottom-left-radius: 4px; padding: 8px 12px; }"
+        "QLabel[bubble=\"error\"] { color: #f0b9bb; background: #3a2a2e; border: 1px solid #5e3d44; border-radius: 12px; "
+        "padding: 9px 12px; }"
+        "QPushButton[chip=\"true\"] { text-align: left; background: #242427; border: 1px solid #36363a; border-radius: 10px; "
+        "padding: 8px 12px; font-weight: 500; color: #d9d4c8; }"
+        "QPushButton[chip=\"true\"]:hover { border-color: #c9b27c; color: #fff7e0; background: #2a2a2d; }"
+        "QPushButton[round=\"true\"] { background: transparent; border: none; border-radius: 15px; padding: 0; }"
+        "QPushButton[round=\"true\"]:hover { background: #2e2c28; }"
+        "QPushButton[round=\"true\"]:pressed { background: #3a3427; }"
+        "QFrame#assistantCard { background: #24221e; border: 1px solid #5a4d33; border-radius: 12px; }"
+        "QFrame#assistantCard QLabel { background: transparent; border: none; color: #f3f0ea; }"
+        "QLabel#cardTitle { color: #c9b27c; font-size: 8pt; font-weight: 700; }"
+        "QFrame#assistantAlert { background: #2a2520; border: 1px solid #5a4430; border-left: 3px solid #e0a458; "
+        "border-radius: 12px; }"
+        "QFrame#assistantAlert QLabel { background: transparent; border: none; color: #f3f0ea; }"
+        "QLabel#alertTitle { color: #e0a458; font-size: 8pt; font-weight: 700; }");
 
-const QString LauncherStyle = QStringLiteral(
-    "QPushButton { border: none; border-radius: 28px; color: #1c1c1e; font-size: 15pt; font-weight: 600; "
-    "background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
-    "QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #d0b684, stop:0.5 #f4e7bc, "
-    "stop:1 #d4b988); }");
+    static inline const QString LauncherStyle = QStringLiteral(
+        "QPushButton { border: none; border-radius: 28px; color: #1c1c1e; font-size: 15pt; font-weight: 600; "
+        "background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #c4a876, stop:0.5 #ebdcae, stop:1 #c9ad7a); }"
+        "QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #d0b684, stop:0.5 #f4e7bc, "
+        "stop:1 #d4b988); }");
 
-void canvas(int size, QPainter &p, QPixmap &image)
-{
-    const qreal ratio = qApp->devicePixelRatio();
-    image = QPixmap(QSize(size, size) * ratio);
-    image.setDevicePixelRatio(ratio);
-    image.fill(Qt::transparent);
-    p.begin(&image);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.translate(size / 2.0, size / 2.0);
-    p.scale(size / 24.0, size / 24.0);
-}
-
-QPixmap mark(const QColor &color, int size, qreal t = 0)
-{
-    QPixmap image;
-    QPainter p;
-    canvas(size, p, image);
-    p.rotate(90 * t);
-    p.setOpacity(1 - t);
-    QPainterPath shape;
-    shape.addRoundedRect(QRectF(-9.5, -8.5, 19, 14), 5.5, 5.5);
-    QPainterPath tail;
-    tail.moveTo(-5, 4.5);
-    tail.lineTo(-7, 10);
-    tail.lineTo(1, 4.5);
-    tail.closeSubpath();
-    p.setPen(QPen(color, 1.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    p.drawPath(shape.united(tail));
-    p.setPen(Qt::NoPen);
-    p.setBrush(color);
-    for (int i = -1; i <= 1; ++i) {
-        p.drawEllipse(QPointF(i * 4.4, -1.5), 1.5, 1.5);
+    static void canvas(int size, QPainter &p, QPixmap &image)
+    {
+        const qreal ratio = qApp->devicePixelRatio();
+        image = QPixmap(QSize(size, size) * ratio);
+        image.setDevicePixelRatio(ratio);
+        image.fill(Qt::transparent);
+        p.begin(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.translate(size / 2.0, size / 2.0);
+        p.scale(size / 24.0, size / 24.0);
     }
-    p.setOpacity(t);
-    p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap));
-    p.drawLine(QPointF(-6, -6), QPointF(6, 6));
-    p.drawLine(QPointF(6, -6), QPointF(-6, 6));
-    p.end();
-    return image;
-}
 
-QPixmap renew(const QColor &color, int size)
-{
-    QPixmap image;
-    QPainter p;
-    canvas(size, p, image);
-    p.setPen(QPen(color, 2, Qt::SolidLine, Qt::RoundCap));
-    p.drawArc(QRectF(-7, -7, 14, 14), 100 * 16, 290 * 16);
-    p.setPen(Qt::NoPen);
-    p.setBrush(color);
-    p.drawPolygon(QPolygonF({QPointF(-2.5, -10.5), QPointF(3.5, -7), QPointF(-2.5, -3.5)}));
-    p.end();
-    return image;
-}
-}
+    static QPixmap mark(const QColor &color, int size, qreal t = 0)
+    {
+        QPixmap image;
+        QPainter p;
+        canvas(size, p, image);
+        p.rotate(90 * t);
+        p.setOpacity(1 - t);
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(-9.5, -8.5, 19, 14), 5.5, 5.5);
+        QPainterPath tail;
+        tail.moveTo(-5, 4.5);
+        tail.lineTo(-7, 10);
+        tail.lineTo(1, 4.5);
+        tail.closeSubpath();
+        p.setPen(QPen(color, 1.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(shape.united(tail));
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        for (int i = -1; i <= 1; ++i) {
+            p.drawEllipse(QPointF(i * 4.4, -1.5), 1.5, 1.5);
+        }
+        p.setOpacity(t);
+        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(-6, -6), QPointF(6, 6));
+        p.drawLine(QPointF(6, -6), QPointF(-6, 6));
+        p.end();
+        return image;
+    }
+
+    static QPixmap renew(const QColor &color, int size)
+    {
+        QPixmap image;
+        QPainter p;
+        canvas(size, p, image);
+        p.setPen(QPen(color, 2, Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(QRectF(-7, -7, 14, 14), 100 * 16, 290 * 16);
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawPolygon(QPolygonF({QPointF(-2.5, -10.5), QPointF(3.5, -7), QPointF(-2.5, -3.5)}));
+        p.end();
+        return image;
+    }
+};
 
 AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people, QWidget *host)
     : QObject(host)
@@ -138,9 +138,9 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     launcher->setFixedSize(56, 56);
     launcher->setCursor(Qt::PointingHandCursor);
     launcher->setToolTip(QStringLiteral("Assistant AUREA"));
-    launcher->setIcon(QIcon(mark(QColor("#1c1c1e"), 26)));
+    launcher->setIcon(QIcon(AssistantIcons::mark(QColor("#1c1c1e"), 26)));
     launcher->setIconSize(QSize(26, 26));
-    launcher->setStyleSheet(LauncherStyle);
+    launcher->setStyleSheet(AssistantIcons::LauncherStyle);
     auto *glow = new QGraphicsDropShadowEffect(launcher);
     glow->setOffset(0, 4);
     glow->setColor(QColor(201, 178, 124, 130));
@@ -166,7 +166,7 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
 
     panel = new QFrame(host);
     panel->setObjectName("assistantPanel");
-    panel->setStyleSheet(Style);
+    panel->setStyleSheet(AssistantIcons::Style);
     panel->hide();
     auto *column = new QVBoxLayout(panel);
     column->setContentsMargins(0, 0, 0, 0);
@@ -181,7 +181,7 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     avatar->setObjectName("assistantAvatar");
     avatar->setFixedSize(38, 38);
     avatar->setAlignment(Qt::AlignCenter);
-    avatar->setPixmap(mark(QColor("#1c1c1e"), 22));
+    avatar->setPixmap(AssistantIcons::mark(QColor("#1c1c1e"), 22));
     headRow->addWidget(avatar);
     auto *titles = new QVBoxLayout;
     titles->setSpacing(0);
@@ -194,10 +194,10 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     titles->addWidget(note);
     headRow->addLayout(titles, 1);
     auto *reset = new QPushButton;
-    reset->setIcon(QIcon(renew(QColor("#b9b4a8"), 18)));
+    reset->setIcon(QIcon(AssistantIcons::renew(QColor("#b9b4a8"), 18)));
     reset->setToolTip(QStringLiteral("Nouvelle conversation"));
     auto *close = new QPushButton;
-    close->setIcon(QIcon(mark(QColor("#b9b4a8"), 18, 1)));
+    close->setIcon(QIcon(AssistantIcons::mark(QColor("#b9b4a8"), 18, 1)));
     close->setToolTip(QStringLiteral("Fermer"));
     for (QPushButton *b : {reset, close}) {
         b->setProperty("round", true);
@@ -222,7 +222,7 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     auto *chips = new QVBoxLayout(suggestions);
     chips->setContentsMargins(16, 4, 16, 8);
     chips->setSpacing(6);
-    for (const QString &s : Suggestions) {
+    for (const QString &s : AssistantText::Suggestions) {
         auto *chip = new QPushButton(s);
         chip->setProperty("chip", true);
         chip->setCursor(Qt::PointingHandCursor);
@@ -294,7 +294,7 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     watch->start(60000);
     QTimer::singleShot(4000, this, &AdminAssistant::scan);
     QTimer::singleShot(2500, this, [this] {
-        net->connectToHostEncrypted(QString::fromLatin1(Host));
+        net->connectToHostEncrypted(QString::fromLatin1(AssistantText::Host));
         context();
     });
 
@@ -313,7 +313,7 @@ void AdminAssistant::fresh()
     thread->addStretch();
     scroll->setWidget(list);
     history = QJsonArray();
-    bubble(Welcome, "ai");
+    bubble(AssistantText::Welcome, "ai");
     suggestions->show();
 }
 
@@ -359,7 +359,7 @@ void AdminAssistant::toggle()
     morph->setStartValue(opening ? 0.0 : 1.0);
     morph->setEndValue(opening ? 1.0 : 0.0);
     connect(morph, &QVariantAnimation::valueChanged, launcher, [this](const QVariant &v) {
-        launcher->setIcon(QIcon(mark(QColor("#1c1c1e"), 26, std::clamp(v.toDouble(), 0.0, 1.0))));
+        launcher->setIcon(QIcon(AssistantIcons::mark(QColor("#1c1c1e"), 26, std::clamp(v.toDouble(), 0.0, 1.0))));
     });
     morph->start(QAbstractAnimation::DeleteWhenStopped);
     auto *pulse = new QPropertyAnimation(launcher, "iconSize", launcher);
@@ -395,7 +395,7 @@ void AdminAssistant::toggle()
         shade->show();
         shade->stackUnder(panel);
         input->setFocus();
-        net->connectToHostEncrypted(QString::fromLatin1(Host));
+        net->connectToHostEncrypted(QString::fromLatin1(AssistantText::Host));
         context();
     });
     if (opening) {

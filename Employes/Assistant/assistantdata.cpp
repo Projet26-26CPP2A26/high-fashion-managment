@@ -177,7 +177,7 @@ QString AdminAssistant::dashboard()
     QMap<QString, QStringList> byStatus;
     for (const WorkSession &s : sessionsToday()) {
         const QString status = s.status();
-        const QStringList alerts = sessionAlerts(s);
+        const QStringList alerts = SessionStatus::sessionAlerts(s);
         const int extra = std::max(0, s.work - WorkRules::Day);
         work += s.work;
         overtime += extra;
@@ -190,8 +190,8 @@ QString AdminAssistant::dashboard()
         }
         lines << QStringLiteral("%1 | %2 | %3 | %4 | %5 | %6 | %7 | %8/%9 | %10")
                      .arg(names.value(s.name, s.name), status,
-                         s.login.isValid() ? s.login.time().toString("HH:mm") : QStringLiteral("-"), clockText(s.work),
-                         clockText(s.pause), clockText(extra),
+                         s.login.isValid() ? s.login.time().toString("HH:mm") : QStringLiteral("-"), WorkRules::clockText(s.work),
+                         WorkRules::clockText(s.pause), WorkRules::clockText(extra),
                          s.task.isEmpty() ? QStringLiteral("-")
                                           : QStringLiteral("%1 (%2 / %3 min)")
                                                 .arg(s.task)
@@ -206,7 +206,7 @@ QString AdminAssistant::dashboard()
                .arg(QTime::currentTime().toString("HH:mm:ss"))
                .arg(online)
                .arg(paused)
-               .arg(clockText(work), clockText(overtime))
+               .arg(WorkRules::clockText(work), WorkRules::clockText(overtime))
                .arg(watch)
         + QStringLiteral("À surveiller : ") + (watched.isEmpty() ? QStringLiteral("personne") : watched.join(" ; ")) + "\n"
         + [&byStatus] {

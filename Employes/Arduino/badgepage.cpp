@@ -23,41 +23,42 @@
 #include <algorithm>
 #include <functional>
 
-namespace {
-QFrame *card(QLayout *content)
-{
-    auto *frame = new QFrame;
-    frame->setProperty("card", true);
-    content->setContentsMargins(18, 14, 18, 14);
-    frame->setLayout(content);
-    return frame;
-}
+class BadgeWidgets {
+public:
+    static QFrame *card(QLayout *content)
+    {
+        auto *frame = new QFrame;
+        frame->setProperty("card", true);
+        content->setContentsMargins(18, 14, 18, 14);
+        frame->setLayout(content);
+        return frame;
+    }
 
-QLabel *label(const QString &text, const char *role)
-{
-    auto *l = new QLabel(text);
-    l->setProperty(role, true);
-    l->setTextFormat(Qt::PlainText);
-    return l;
-}
+    static QLabel *label(const QString &text, const char *role)
+    {
+        auto *l = new QLabel(text);
+        l->setProperty(role, true);
+        l->setTextFormat(Qt::PlainText);
+        return l;
+    }
 
-QLabel *hintLabel(const QString &text)
-{
-    QLabel *l = label(text, "muted");
-    l->setWordWrap(true);
-    return l;
-}
+    static QLabel *hintLabel(const QString &text)
+    {
+        QLabel *l = label(text, "muted");
+        l->setWordWrap(true);
+        return l;
+    }
 
-QLabel *value()
-{
-    auto *l = new QLabel(QStringLiteral("—"));
-    l->setTextFormat(Qt::PlainText);
-    l->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    l->setWordWrap(true);
-    l->setStyleSheet("color:#f3f0ea;font-weight:600;");
-    return l;
-}
-}
+    static QLabel *value()
+    {
+        auto *l = new QLabel(QStringLiteral("—"));
+        l->setTextFormat(Qt::PlainText);
+        l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        l->setWordWrap(true);
+        l->setStyleSheet("color:#f3f0ea;font-weight:600;");
+        return l;
+    }
+};
 
 BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidget *parent)
     : QWidget(parent)
@@ -72,11 +73,11 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     left->setSpacing(14);
     auto *link = new QVBoxLayout;
     link->setSpacing(9);
-    m_state = label(QStringLiteral("Non connectée"), "muted");
+    m_state = BadgeWidgets::label(QStringLiteral("Non connectée"), "muted");
     m_light = new LinkLight;
     auto *stateRow = new QHBoxLayout;
     stateRow->setSpacing(6);
-    stateRow->addWidget(label(QStringLiteral("Lecteur de badges"), "section"));
+    stateRow->addWidget(BadgeWidgets::label(QStringLiteral("Lecteur de badges"), "section"));
     stateRow->addStretch();
     stateRow->addWidget(m_light);
     stateRow->addWidget(m_state);
@@ -90,15 +91,15 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     linkRow->addWidget(reload);
     linkRow->addWidget(m_connect);
     link->addLayout(linkRow);
-    m_cards << card(link);
+    m_cards << BadgeWidgets::card(link);
     left->addWidget(m_cards.last());
 
     auto *screen = new QVBoxLayout;
     screen->setSpacing(9);
-    screen->addWidget(label(QStringLiteral("Afficheur"), "section"));
+    screen->addWidget(BadgeWidgets::label(QStringLiteral("Afficheur"), "section"));
     m_board = new VirtualBoard;
     screen->addWidget(m_board, 1);
-    m_cards << card(screen);
+    m_cards << BadgeWidgets::card(screen);
     left->addWidget(m_cards.last(), 1);
     root->addLayout(left, 2);
 
@@ -107,7 +108,7 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
 
     auto *assignBox = new QVBoxLayout;
     assignBox->setSpacing(9);
-    assignBox->addWidget(label(QStringLiteral("Associer un badge"), "section"));
+    assignBox->addWidget(BadgeWidgets::label(QStringLiteral("Associer un badge"), "section"));
     m_people = new QComboBox;
     m_uid = new QLineEdit;
     m_uid->setMaxLength(30);
@@ -125,17 +126,17 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     buttons->addStretch();
     buttons->addWidget(releaseButton);
     buttons->addWidget(assignButton);
-    m_hint = hintLabel(QString());
+    m_hint = BadgeWidgets::hintLabel(QString());
     m_hint->hide();
     assignBox->addLayout(fields);
     assignBox->addLayout(buttons);
     assignBox->addWidget(m_hint);
-    m_cards << card(assignBox);
+    m_cards << BadgeWidgets::card(assignBox);
     tools->addWidget(m_cards.last());
 
     auto *programBox = new QVBoxLayout;
     programBox->setSpacing(9);
-    programBox->addWidget(label(QStringLiteral("Programmer une carte"), "section"));
+    programBox->addWidget(BadgeWidgets::label(QStringLiteral("Programmer une carte"), "section"));
     m_target = new QComboBox;
     m_program = new QPushButton(QStringLiteral("Programmer"));
     m_program->setProperty("primary", true);
@@ -143,15 +144,15 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     programRow->addWidget(m_target, 1);
     programRow->addWidget(m_program);
     programBox->addLayout(programRow);
-    m_progHint = hintLabel(QStringLiteral("Choisissez le titulaire puis posez une carte sur le lecteur."));
+    m_progHint = BadgeWidgets::hintLabel(QStringLiteral("Choisissez le titulaire puis posez une carte sur le lecteur."));
     programBox->addWidget(m_progHint);
-    m_cards << card(programBox);
+    m_cards << BadgeWidgets::card(programBox);
     tools->addWidget(m_cards.last());
 
     auto *identifyBox = new QVBoxLayout;
     identifyBox->setSpacing(9);
     auto *identifyHead = new QHBoxLayout;
-    identifyHead->addWidget(label(QStringLiteral("Identifier un badge"), "section"));
+    identifyHead->addWidget(BadgeWidgets::label(QStringLiteral("Identifier un badge"), "section"));
     identifyHead->addStretch();
     m_identify = new QPushButton(QStringLiteral("Lire un badge"));
     identifyHead->addWidget(m_identify);
@@ -159,25 +160,25 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     auto *grid = new QGridLayout;
     grid->setHorizontalSpacing(16);
     grid->setVerticalSpacing(6);
-    m_owner = value();
-    m_number = value();
-    m_content = value();
-    grid->addWidget(label(QStringLiteral("Titulaire"), "muted"), 0, 0);
+    m_owner = BadgeWidgets::value();
+    m_number = BadgeWidgets::value();
+    m_content = BadgeWidgets::value();
+    grid->addWidget(BadgeWidgets::label(QStringLiteral("Titulaire"), "muted"), 0, 0);
     grid->addWidget(m_owner, 0, 1);
-    grid->addWidget(label(QStringLiteral("Numéro"), "muted"), 1, 0);
+    grid->addWidget(BadgeWidgets::label(QStringLiteral("Numéro"), "muted"), 1, 0);
     grid->addWidget(m_number, 1, 1);
-    grid->addWidget(label(QStringLiteral("Contenu"), "muted"), 2, 0);
+    grid->addWidget(BadgeWidgets::label(QStringLiteral("Contenu"), "muted"), 2, 0);
     grid->addWidget(m_content, 2, 1);
     grid->setColumnStretch(1, 1);
     identifyBox->addLayout(grid);
-    m_identifyHint = hintLabel(QStringLiteral("Posez un badge pour savoir à qui il appartient."));
+    m_identifyHint = BadgeWidgets::hintLabel(QStringLiteral("Posez un badge pour savoir à qui il appartient."));
     identifyBox->addWidget(m_identifyHint);
-    m_cards << card(identifyBox);
+    m_cards << BadgeWidgets::card(identifyBox);
     tools->addWidget(m_cards.last());
 
     auto *copyBox = new QVBoxLayout;
     copyBox->setSpacing(9);
-    copyBox->addWidget(label(QStringLiteral("Copier un badge"), "section"));
+    copyBox->addWidget(BadgeWidgets::label(QStringLiteral("Copier un badge"), "section"));
     m_copy = new QPushButton(QStringLiteral("Copier un badge"));
     m_paste = new QPushButton(QStringLiteral("Coller sur une carte"));
     m_paste->setProperty("primary", true);
@@ -186,23 +187,23 @@ BadgePage::BadgePage(EmployeeRepository &repository, ActivityStore &store, QWidg
     copyRow->addStretch();
     copyRow->addWidget(m_paste);
     copyBox->addLayout(copyRow);
-    m_copyHint = hintLabel(QString());
+    m_copyHint = BadgeWidgets::hintLabel(QString());
     copyBox->addWidget(m_copyHint);
-    m_cards << card(copyBox);
+    m_cards << BadgeWidgets::card(copyBox);
     tools->addWidget(m_cards.last());
 
     auto *formatBox = new QVBoxLayout;
     formatBox->setSpacing(9);
     auto *formatHead = new QHBoxLayout;
-    formatHead->addWidget(label(QStringLiteral("Formater un badge"), "section"));
+    formatHead->addWidget(BadgeWidgets::label(QStringLiteral("Formater un badge"), "section"));
     formatHead->addStretch();
     m_format = new QPushButton(QStringLiteral("Formater"));
     m_format->setProperty("danger", true);
     formatHead->addWidget(m_format);
     formatBox->addLayout(formatHead);
-    m_formatHint = hintLabel(QStringLiteral("Efface la carte et la libère de son titulaire."));
+    m_formatHint = BadgeWidgets::hintLabel(QStringLiteral("Efface la carte et la libère de son titulaire."));
     formatBox->addWidget(m_formatHint);
-    m_cards << card(formatBox);
+    m_cards << BadgeWidgets::card(formatBox);
     tools->addWidget(m_cards.last());
     tools->addStretch();
     tools->setContentsMargins(0, 0, 8, 0);

@@ -39,27 +39,28 @@
 #include <cstdio>
 #include <memory>
 
-namespace {
-void bringFront(QWidget *window)
-{
-    if (!window) {
-        return;
-    }
-    window->raise();
-    window->activateWindow();
+class WindowTools {
+public:
+    static void bringFront(QWidget *window)
+    {
+        if (!window) {
+            return;
+        }
+        window->raise();
+        window->activateWindow();
 #ifdef Q_OS_WIN
-    const HWND handle = reinterpret_cast<HWND>(window->winId());
-    if (IsIconic(handle)) {
-        ShowWindow(handle, SW_RESTORE);
-    }
-    keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY, 0);
-    SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    SetForegroundWindow(handle);
-    SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+        const HWND handle = reinterpret_cast<HWND>(window->winId());
+        if (IsIconic(handle)) {
+            ShowWindow(handle, SW_RESTORE);
+        }
+        keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY, 0);
+        SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetForegroundWindow(handle);
+        SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        keybd_event(VK_MENU, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
 #endif
-}
-}
+    }
+};
 
 int main(int argc, char *argv[])
 {
@@ -105,7 +106,7 @@ int main(int argc, char *argv[])
 
     if (parser.isSet("oracle-test") || parser.isSet("oracle-test-modules")) {
         const OracleCheck::Report report =
-            parser.isSet("oracle-test-modules") ? OracleCheck::runModules() : OracleCheck::run();
+            parser.isSet("oracle-test-modules") ? OracleModuleCheck::runModules() : OracleCheck::run();
         std::fprintf(stdout, "%s\n", qPrintable(report.text));
         std::fflush(stdout);
         QMessageBox box(report.ok ? QMessageBox::Information : QMessageBox::Warning, "AUREA — test Oracle", report.text,
@@ -272,7 +273,7 @@ int main(int argc, char *argv[])
             login->start();
             if (!pendingBadge.isEmpty()) {
                 QTimer::singleShot(150, login.get(), [l = login.get()] {
-                    bringFront(l);
+                    WindowTools::bringFront(l);
                 });
             }
         }
@@ -285,7 +286,7 @@ int main(int argc, char *argv[])
                     const QString uid = pendingBadge;
                     pendingBadge.clear();
                     QTimer::singleShot(1200, l, [l, uid] {
-                        bringFront(l);
+                        WindowTools::bringFront(l);
                         l->scanBadge(QStringLiteral("BADGE:") + uid, false, true);
                     });
                 }
@@ -395,12 +396,12 @@ int main(int argc, char *argv[])
                     BadgeService().online(id, false);
                 }
                 leave(again, QStringLiteral("À bientôt, ") + firstName,
-                    QStringLiteral("Travail enregistré : ") + clockText(desk->workToday()));
+                    QStringLiteral("Travail enregistré : ") + WorkRules::clockText(desk->workToday()));
             });
             MorphOverlay::prepare(desk.get());
             Fx::steady(desk.get());
             desk->showMaximized();
-            bringFront(desk.get());
+            WindowTools::bringFront(desk.get());
             MorphOverlay::breathe();
             overlay->setMessage(
                 Greeting::hello(ever, before, firstName), Greeting::tasks(store.tasks(employee.reference())));
@@ -431,7 +432,7 @@ int main(int argc, char *argv[])
             MorphOverlay::prepare(window.get());
             Fx::steady(window.get());
             window->showMaximized();
-            bringFront(window.get());
+            WindowTools::bringFront(window.get());
             MorphOverlay::breathe();
             auto *board = window->findChild<ActivityBoard *>();
             overlay->setMessage(Greeting::hello(ever, before, QStringLiteral("responsable RH")),

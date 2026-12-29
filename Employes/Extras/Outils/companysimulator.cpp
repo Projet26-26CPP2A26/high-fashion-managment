@@ -6,41 +6,42 @@
 #include <QTimer>
 #include <algorithm>
 
-namespace {
-const QString kWork = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif"),
-              kOff = QStringLiteral("PC coupé");
-const int kStepSeconds = 2;
+class SimulatorStates {
+public:
+    static inline const QString kWork = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif"),
+                  kOff = QStringLiteral("PC coupé");
+    static inline const int kStepSeconds = 2;
 
-int reservedId(const QVector<Employee> &list)
-{
-    int id = 0;
-    for (const Employee &e : list) {
-        if (!id || e.id() < id) {
-            id = e.id();
+    static int reservedId(const QVector<Employee> &list)
+    {
+        int id = 0;
+        for (const Employee &e : list) {
+            if (!id || e.id() < id) {
+                id = e.id();
+            }
         }
+        return id;
     }
-    return id;
-}
-QString eventText(const QString &from, const QString &to)
-{
-    if (to == kPause) {
-        return QStringLiteral("Début de pause");
+    static QString eventText(const QString &from, const QString &to)
+    {
+        if (to == kPause) {
+            return QStringLiteral("Début de pause");
+        }
+        if (to == kIdle) {
+            return QStringLiteral("Inactif (aucune activité clavier/souris)");
+        }
+        if (to == kOff) {
+            return QStringLiteral("Signal du PC perdu");
+        }
+        if (from == kPause) {
+            return QStringLiteral("Reprise du travail");
+        }
+        if (from == kOff) {
+            return QStringLiteral("PC de nouveau en ligne");
+        }
+        return QStringLiteral("Retour d'activité");
     }
-    if (to == kIdle) {
-        return QStringLiteral("Inactif (aucune activité clavier/souris)");
-    }
-    if (to == kOff) {
-        return QStringLiteral("Signal du PC perdu");
-    }
-    if (from == kPause) {
-        return QStringLiteral("Reprise du travail");
-    }
-    if (from == kOff) {
-        return QStringLiteral("PC de nouveau en ligne");
-    }
-    return QStringLiteral("Retour d'activité");
-}
-}
+};
 
 CompanySimulator::CompanySimulator(ActivityStore &store, const QVector<Employee> &employees, QObject *parent,
     const QString &lockPath, bool demo, const QHash<int, bool> &badges)
@@ -56,7 +57,7 @@ CompanySimulator::CompanySimulator(ActivityStore &store, const QVector<Employee>
     if (!m_lock->tryLock(0)) {
         return;
     }
-    m_reserved = reservedId(m_employees);
+    m_reserved = SimulatorStates::reservedId(m_employees);
     const QDateTime now = QDateTime::currentDateTime();
     m_store.begin();
     for (const Employee &e : std::as_const(m_employees)) {
@@ -76,7 +77,7 @@ CompanySimulator::CompanySimulator(ActivityStore &store, const QVector<Employee>
     connect(timer, &QTimer::timeout, this, [this] {
         step(QDateTime::currentDateTime());
     });
-    timer->start(kStepSeconds * 1000);
+    timer->start(SimulatorStates::kStepSeconds * 1000);
 }
 
 bool CompanySimulator::simulated(const Employee &e) const
@@ -150,13 +151,13 @@ void CompanySimulator::adopt(const QDateTime &now)
         }
         remember(e.reference(), s.id, now.date());
         const auto base = m_base.value(e.reference());
-        const int rest = s.state == kPause
+        const int rest = s.state == SimulatorStates::kPause
             ? int(std::min<qint64>(gap, std::clamp(WorkRules::Pause - base.second - s.pause, 0, 600)))
             : 0;
         s.pause += rest;
         s.work +=
             real ? int(gap) - rest : std::clamp(int(gap) - rest, 0, std::max(0, WorkRules::Day - base.first - s.work));
-        s.state = kWork;
+        s.state = SimulatorStates::kWork;
         s.lastSeen = now;
         if (s.via.isEmpty()) {
             s.via = real ? QStringLiteral("BADGE") : viaOf(e);
@@ -195,7 +196,7 @@ void CompanySimulator::populate(const QDateTime &now)
         arrive(p.second, std::max(open, now.addSecs(-p.first * 60 - int(rng->bounded(60)))), now, viaOf(p.second));
     }
     if (first.size() > 4) {
-        change(first[1].second, kPause, now.addSecs(-95));
+        change(first[1].second, SimulatorStates::kPause, now.addSecs(-95));
     }
 }
 
@@ -207,7 +208,7 @@ void CompanySimulator::arrive(
     s.name = e.reference();
     s.position = e.position();
     s.via = via;
-    s.state = kWork;
+    s.state = SimulatorStates::kWork;
     s.login = at;
     s.lastSeen = now;
     const int since = int(std::max<qint64>(0, at.secsTo(now)));
@@ -234,16 +235,16 @@ void CompanySimulator::change(const Employee &e, const QString &state, const QDa
         return;
     }
     auto *rng = QRandomGenerator::global();
-    m_store.logAt(s.name, eventText(s.state, state), now);
-    if (s.via == "BADGE" && (state == kPause || s.state == kPause)) {
-        m_store.addEntry(s.name, e.name(), s.via, state == kPause ? QStringLiteral("PAUSE") : QStringLiteral("RETOUR"),
+    m_store.logAt(s.name, SimulatorStates::eventText(s.state, state), now);
+    if (s.via == "BADGE" && (state == SimulatorStates::kPause || s.state == SimulatorStates::kPause)) {
+        m_store.addEntry(s.name, e.name(), s.via, state == SimulatorStates::kPause ? QStringLiteral("PAUSE") : QStringLiteral("RETOUR"),
             QString(), now);
     }
     s.state = state;
     m_until.insert(s.name,
-        now.addSecs(state == kPause
+        now.addSecs(state == SimulatorStates::kPause
                 ? std::clamp(int(rng->bounded(150, 480)), 1, std::max(1, WorkRules::Pause - dayPause(s.name)))
-                : state == kIdle ? rng->bounded(60, 150)
+                : state == SimulatorStates::kIdle ? rng->bounded(60, 150)
                                  : rng->bounded(240, 1500)));
 }
 
@@ -302,16 +303,16 @@ void CompanySimulator::traffic(const QDateTime &now)
             continue;
         }
         const QString state = m_last[who].state;
-        (state == kPause ? paused : state == kIdle ? idle : active).append(e);
+        (state == SimulatorStates::kPause ? paused : state == SimulatorStates::kIdle ? idle : active).append(e);
     }
     for (const Employee &e : std::as_const(paused)) {
         if (m_until.value(e.reference()) <= now) {
-            return change(e, kWork, now);
+            return change(e, SimulatorStates::kWork, now);
         }
     }
     for (const Employee &e : std::as_const(idle)) {
         if (m_until.value(e.reference()) <= now) {
-            return change(e, kWork, now);
+            return change(e, SimulatorStates::kWork, now);
         }
     }
     for (const Employee &e : std::as_const(active)) {
@@ -343,7 +344,7 @@ void CompanySimulator::traffic(const QDateTime &now)
             const Employee e = active[rng->bounded(active.size())];
             if (m_last[e.reference()].login.secsTo(now) > 240
                 && (roll % 4 == 0 || dayPause(e.reference()) < WorkRules::Pause - 240)) {
-                return change(e, roll % 4 == 0 ? kIdle : kPause, now);
+                return change(e, roll % 4 == 0 ? SimulatorStates::kIdle : SimulatorStates::kPause, now);
             }
         }
     }
@@ -375,15 +376,15 @@ CompanySimulator::Plan CompanySimulator::plan(const Employee &e, const QDate &da
     const int lunch = pick(40, 46) * 60, coffee = pick(9, 13) * 60;
     const int first = pick(95, 125) * 60, second = pick(60, 90) * 60, third = pick(90, 120) * 60;
     p.parts = {
-        {kWork, first}, {kIdle, pick(2, 6) * 60}, {kWork, second}, {kPause, lunch}, {kWork, third}, {kPause, coffee}};
+        {SimulatorStates::kWork, first}, {SimulatorStates::kIdle, pick(2, 6) * 60}, {SimulatorStates::kWork, second}, {SimulatorStates::kPause, lunch}, {SimulatorStates::kWork, third}, {SimulatorStates::kPause, coffee}};
     int left = total - first - second - third;
     if (cut) {
         const int before = pick(20, 50) * 60;
-        p.parts += {Part{kWork, before}, Part{kOff, pick(3, 7) * 60}};
+        p.parts += {Part{SimulatorStates::kWork, before}, Part{SimulatorStates::kOff, pick(3, 7) * 60}};
         left -= before;
     }
     const int half = left / 2;
-    p.parts += {Part{kWork, half}, Part{kIdle, pick(2, 5) * 60}, Part{kWork, left - half}};
+    p.parts += {Part{SimulatorStates::kWork, half}, Part{SimulatorStates::kIdle, pick(2, 5) * 60}, Part{SimulatorStates::kWork, left - half}};
     return p;
 }
 
@@ -395,11 +396,11 @@ WorkSession CompanySimulator::at(const Plan &p, const QDateTime &now)
     qint64 left = p.arrival.secsTo(now);
     for (const Part &part : p.parts) {
         const int used = int(std::min<qint64>(left, part.seconds));
-        (part.state == kWork ? s.work : part.state == kPause ? s.pause : part.state == kIdle ? s.idle : s.off) += used;
+        (part.state == SimulatorStates::kWork ? s.work : part.state == SimulatorStates::kPause ? s.pause : part.state == SimulatorStates::kIdle ? s.idle : s.off) += used;
         s.state = part.state;
         left -= used;
         if (used < part.seconds) {
-            if (part.state == kOff) {
+            if (part.state == SimulatorStates::kOff) {
                 s.lastSeen = now.addSecs(-used);
             }
             return s;
@@ -412,7 +413,7 @@ WorkSession CompanySimulator::at(const Plan &p, const QDateTime &now)
 
 void CompanySimulator::seedHistory(const QDate &today)
 {
-    const int reserved = reservedId(m_employees);
+    const int reserved = SimulatorStates::reservedId(m_employees);
     for (const Employee &e : std::as_const(m_employees)) {
         MorphOverlay::breathe();
         if (!e.available()) {
@@ -553,12 +554,12 @@ void CompanySimulator::step(const QDateTime &now)
             m_badges.insert(e.id(), true);
             continue;
         }
-        (s.state == kPause ? s.pause : s.state == kIdle ? s.idle : s.work) += elapsed;
+        (s.state == SimulatorStates::kPause ? s.pause : s.state == SimulatorStates::kIdle ? s.idle : s.work) += elapsed;
         s.lastSeen = now;
         if (simulated(e)) {
-            if (s.state == kPause && dayPause(who) >= WorkRules::Pause) {
+            if (s.state == SimulatorStates::kPause && dayPause(who) >= WorkRules::Pause) {
                 s.pause = std::max(0, WorkRules::Pause - m_base.value(who).second);
-                change(e, kWork, now);
+                change(e, SimulatorStates::kWork, now);
             }
             if (dayWork(who) >= WorkRules::Day) {
                 s.work = std::max(0, WorkRules::Day - m_base.value(who).first);
@@ -568,7 +569,7 @@ void CompanySimulator::step(const QDateTime &now)
         }
         if (m_demo && e.id() != m_reserved) {
             fillTasks(e);
-            if (s.state == kWork) {
+            if (s.state == SimulatorStates::kWork) {
                 work(e, s, elapsed);
             } else {
                 for (const WorkTask &t : m_store.tasks(who)) {

@@ -22,38 +22,39 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-enum Column { Name, Position, Status, Task, In, Out, Work, Over, Pause, Idle, Off, Percent, Count };
-const QStringList kHeaders = {QStringLiteral("Employé"), QStringLiteral("Poste"), QStringLiteral("Statut"),
-    QStringLiteral("Tâche en cours"), QStringLiteral("Arrivée"), QStringLiteral("Départ"), QStringLiteral("Travail"),
-    QStringLiteral("Heures sup."), QStringLiteral("Pause"), QStringLiteral("Inactif"), QStringLiteral("PC veille"),
-    QStringLiteral("Activité")};
-const QString kActive = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif"),
-              kOffline = QStringLiteral("PC hors ligne"), kDone = QStringLiteral("Terminé"),
-              kAbsent = QStringLiteral("Non connecté"), kWatch = QStringLiteral("À surveiller");
+class BoardColumns {
+public:
+    enum Column { Name, Position, Status, Task, In, Out, Work, Over, Pause, Idle, Off, Percent, Count };
+    static inline const QStringList kHeaders = {QStringLiteral("Employé"), QStringLiteral("Poste"), QStringLiteral("Statut"),
+        QStringLiteral("Tâche en cours"), QStringLiteral("Arrivée"), QStringLiteral("Départ"), QStringLiteral("Travail"),
+        QStringLiteral("Heures sup."), QStringLiteral("Pause"), QStringLiteral("Inactif"), QStringLiteral("PC veille"),
+        QStringLiteral("Activité")};
+    static inline const QString kActive = QStringLiteral("Actif"), kPause = QStringLiteral("En pause"), kIdle = QStringLiteral("Inactif"),
+                  kOffline = QStringLiteral("PC hors ligne"), kDone = QStringLiteral("Terminé"),
+                  kAbsent = QStringLiteral("Non connecté"), kWatch = QStringLiteral("À surveiller");
 
-QString timeText(const QDateTime &t)
-{
-    return t.isValid() ? t.toString("HH:mm") : QStringLiteral("—");
-}
+    static QString timeText(const QDateTime &t)
+    {
+        return t.isValid() ? t.toString("HH:mm") : QStringLiteral("—");
+    }
 
-QLabel *kpi(QHBoxLayout *row, const QString &title, const QString &color)
-{
-    auto *frame = new QFrame;
-    frame->setProperty("card", true);
-    auto *box = new QVBoxLayout(frame);
-    box->setContentsMargins(18, 12, 18, 12);
-    auto *label = new QLabel(title);
-    label->setProperty("muted", true);
-    auto *value = new QLabel("0");
-    value->setProperty("kpi", true);
-    value->setStyleSheet("color:" + color);
-    box->addWidget(label);
-    box->addWidget(value);
-    row->addWidget(frame, 1);
-    return value;
-}
-}
+    static QLabel *kpi(QHBoxLayout *row, const QString &title, const QString &color)
+    {
+        auto *frame = new QFrame;
+        frame->setProperty("card", true);
+        auto *box = new QVBoxLayout(frame);
+        box->setContentsMargins(18, 12, 18, 12);
+        auto *label = new QLabel(title);
+        label->setProperty("muted", true);
+        auto *value = new QLabel("0");
+        value->setProperty("kpi", true);
+        value->setStyleSheet("color:" + color);
+        box->addWidget(label);
+        box->addWidget(value);
+        row->addWidget(frame, 1);
+        return value;
+    }
+};
 
 ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     : QWidget(parent)
@@ -64,14 +65,14 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     root->setSpacing(14);
     auto *cards = new QHBoxLayout;
     cards->setSpacing(14);
-    m_online = kpi(cards, QStringLiteral("Connectés"), "#7fc08a");
-    m_paused = kpi(cards, QStringLiteral("En pause"), "#e6c27a");
-    m_work = kpi(cards, QStringLiteral("Heures travaillées"), "#ecdcae");
-    m_overtime = kpi(cards, QStringLiteral("Heures supplémentaires"), "#e3a06d");
+    m_online = BoardColumns::kpi(cards, QStringLiteral("Connectés"), "#7fc08a");
+    m_paused = BoardColumns::kpi(cards, QStringLiteral("En pause"), "#e6c27a");
+    m_work = BoardColumns::kpi(cards, QStringLiteral("Heures travaillées"), "#ecdcae");
+    m_overtime = BoardColumns::kpi(cards, QStringLiteral("Heures supplémentaires"), "#e3a06d");
     root->addLayout(cards);
 
     m_filter = new QComboBox;
-    m_filter->addItems({QStringLiteral("Tous les statuts"), kWatch, kActive, kPause, kIdle, kOffline, kDone, kAbsent});
+    m_filter->addItems({QStringLiteral("Tous les statuts"), BoardColumns::kWatch, BoardColumns::kActive, BoardColumns::kPause, BoardColumns::kIdle, BoardColumns::kOffline, BoardColumns::kDone, BoardColumns::kAbsent});
     m_day = new QDateEdit(QDate::currentDate());
     m_day->setCalendarPopup(true);
     m_day->setDisplayFormat("dd/MM/yyyy");
@@ -94,8 +95,8 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     tools->addWidget(csv);
     root->addLayout(tools);
 
-    m_table = new QTableWidget(0, Count);
-    m_table->setHorizontalHeaderLabels(kHeaders);
+    m_table = new QTableWidget(0, BoardColumns::Count);
+    m_table->setHorizontalHeaderLabels(BoardColumns::kHeaders);
     m_table->verticalHeader()->hide();
     m_table->verticalHeader()->setDefaultSectionSize(40);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -105,11 +106,11 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
     m_table->setWordWrap(false);
     m_table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_table->horizontalHeader()->setStretchLastSection(true);
-    const int widths[Count] = {134, 110, 138, 150, 66, 66, 86, 96, 86, 86, 86, 100};
-    for (int i = 0; i < Count; ++i) {
+    const int widths[BoardColumns::Count] = {134, 110, 138, 150, 66, 66, 86, 96, 86, 86, 86, 100};
+    for (int i = 0; i < BoardColumns::Count; ++i) {
         m_table->setColumnWidth(i, widths[i]);
     }
-    m_table->horizontalHeader()->setSortIndicator(Name, Qt::AscendingOrder);
+    m_table->horizontalHeader()->setSortIndicator(BoardColumns::Name, Qt::AscendingOrder);
 
     auto *holder = new QWidget;
     holder->setObjectName("dashboardContents");
@@ -137,7 +138,7 @@ ActivityBoard::ActivityBoard(ActivityStore &store, QWidget *parent)
         refresh();
     });
     connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int) {
-        openEmployee(m_table->item(row, Name)->data(Qt::UserRole).toString());
+        openEmployee(m_table->item(row, BoardColumns::Name)->data(Qt::UserRole).toString());
     });
     connect(m_viewButton, &QPushButton::clicked, this, [this] {
         Fx::switchPage(m_views, 1 - m_views->currentIndex());
@@ -246,7 +247,7 @@ int ActivityBoard::connected()
 {
     int n = 0;
     for (const WorkSession &s : sessionsToday()) {
-        n += s.status() == kActive || s.status() == kPause || s.status() == kIdle;
+        n += s.status() == BoardColumns::kActive || s.status() == BoardColumns::kPause || s.status() == BoardColumns::kIdle;
     }
     return n;
 }
@@ -280,7 +281,7 @@ QVector<WorkSession> ActivityBoard::collect(const QDate &day)
         s.name = it.key();
         s.position = it->position();
         if (!s.login.isValid()) {
-            s.state = kAbsent;
+            s.state = BoardColumns::kAbsent;
         }
         if (day == QDate::currentDate()) {
             const QVector<WorkTask> tasks = m_store.tasks(s.name);
@@ -319,14 +320,14 @@ void ActivityBoard::refresh()
     QVector<WorkSession> rows;
     for (const WorkSession &s : std::as_const(m_rows)) {
         const QString status = s.status();
-        const bool alert = !sessionAlerts(s).isEmpty();
+        const bool alert = !SessionStatus::sessionAlerts(s).isEmpty();
         work += s.work;
         overtime += std::max(0, s.work - WorkRules::Day);
-        online += status == kActive || status == kPause || status == kIdle;
-        paused += status == kPause;
+        online += status == BoardColumns::kActive || status == BoardColumns::kPause || status == BoardColumns::kIdle;
+        paused += status == BoardColumns::kPause;
         watch += alert;
         const QString wanted = m_filter->currentText();
-        if (m_filter->currentIndex() > 0 && (wanted == kWatch ? !alert : status != wanted)) {
+        if (m_filter->currentIndex() > 0 && (wanted == BoardColumns::kWatch ? !alert : status != wanted)) {
             continue;
         }
         if (!m_search.isEmpty()
@@ -338,8 +339,8 @@ void ActivityBoard::refresh()
     }
     Fx::countTo(m_online, online);
     Fx::countTo(m_paused, paused);
-    m_work->setText(clockText(work));
-    m_overtime->setText(clockText(overtime));
+    m_work->setText(WorkRules::clockText(work));
+    m_overtime->setText(WorkRules::clockText(overtime));
     m_alert->setVisible(watch > 0);
     m_alert->setText(QStringLiteral("▲  %1 à surveiller").arg(watch));
     m_status->setText(!error.isEmpty() ? QStringLiteral("Erreur : ") + error
@@ -351,18 +352,18 @@ void ActivityBoard::refresh()
     for (int row = 0; row < rows.size(); ++row) {
         const WorkSession &s = rows[row];
         const QVariantList values = {displayName(s.name), s.position, s.status(),
-            s.task.isEmpty() ? QStringLiteral("—") : s.task, timeText(s.login), timeText(s.logout), clockText(s.work),
-            clockText(s.work - WorkRules::Day), clockText(s.pause), clockText(s.idle), clockText(s.off),
+            s.task.isEmpty() ? QStringLiteral("—") : s.task, BoardColumns::timeText(s.login), BoardColumns::timeText(s.logout), WorkRules::clockText(s.work),
+            WorkRules::clockText(s.work - WorkRules::Day), WorkRules::clockText(s.pause), WorkRules::clockText(s.idle), WorkRules::clockText(s.off),
             s.activePercent()};
-        for (int col = 0; col < Count; ++col) {
+        for (int col = 0; col < BoardColumns::Count; ++col) {
             QTableWidgetItem *item = m_table->item(row, col);
             if (!item) {
                 m_table->setItem(row, col, item = new QTableWidgetItem);
             }
             item->setData(Qt::DisplayRole, values[col]);
         }
-        m_table->item(row, Name)->setData(Qt::UserRole, s.name);
-        m_table->item(row, Out)->setToolTip(s.endReason);
+        m_table->item(row, BoardColumns::Name)->setData(Qt::UserRole, s.name);
+        m_table->item(row, BoardColumns::Out)->setToolTip(s.endReason);
     }
     m_table->setSortingEnabled(true);
     refreshTiles(rows);
@@ -493,11 +494,11 @@ bool ActivityBoard::exportCsv(const QString &path) const
         return (out.join(';') + "\r\n").toUtf8();
     };
     file.write("\xEF\xBB\xBF");
-    file.write(line(kHeaders));
+    file.write(line(BoardColumns::kHeaders));
     for (int row = 0; row < m_table->rowCount(); ++row) {
         QStringList values;
-        for (int col = 0; col < Count; ++col) {
-            values << m_table->item(row, col)->text() + (col == Percent ? " %" : "");
+        for (int col = 0; col < BoardColumns::Count; ++col) {
+            values << m_table->item(row, col)->text() + (col == BoardColumns::Percent ? " %" : "");
         }
         file.write(line(values));
     }

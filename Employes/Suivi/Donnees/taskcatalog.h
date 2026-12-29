@@ -11,6 +11,7 @@ public:
     int minutes;
 };
 
-namespace TaskCatalog {
-QVector<TaskModel> forSpecialty(const QString &s);
-}
+class TaskCatalog {
+public:
+    static QVector<TaskModel> forSpecialty(const QString &s);
+};

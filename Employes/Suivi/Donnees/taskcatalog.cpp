@@ -1,7 +1,6 @@
 #include "taskcatalog.h"
 
-namespace TaskCatalog {
-QVector<TaskModel> forSpecialty(const QString &s)
+QVector<TaskModel> TaskCatalog::forSpecialty(const QString &s)
 {
     if (s == QStringLiteral("Couture haute précision")) {
         return {{QStringLiteral("Assembler le corsage"),
@@ -70,5 +69,4 @@ QVector<TaskModel> forSpecialty(const QString &s)
         {QStringLiteral("Audit d'une série"), QStringLiteral("Échantillon de 5 pièces."),
             {QStringLiteral("Prélever l'échantillon"), QStringLiteral("Noter les défauts"), QStringLiteral("Conclure")},
             45}};
-}
 }

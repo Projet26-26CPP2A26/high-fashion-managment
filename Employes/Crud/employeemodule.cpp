@@ -5,7 +5,6 @@
 #include "icons.h"
 #include "uihelpers.h"
 
-using namespace UiHelpers;
 
 EmployeeModule::EmployeeModule(QWidget *parent)
     : QWidget(parent)
@@ -44,12 +43,12 @@ EmployeeModule::EmployeeModule(QWidget *parent)
         setEnabled(false);
         return;
     }
-    setupTable(ui->employeesTable, {80, 145, 180, 130, 160, 95, 115, 80});
-    setupTable(ui->todayTable, {190, 90, 90, 85, 120, 120});
-    setupTable(ui->recentTable, {145, 180, 280, 110});
-    setupTable(ui->candidatesTable, {155, 160, 65, 95, 95, 95, 95, 130});
-    setupTable(ui->assignmentsTable, {135, 150, 240, 155, 70, 90});
-    setupTable(ui->employeeStatsTable, {180, 330, 110});
+    UiHelpers::setupTable(ui->employeesTable, {80, 145, 180, 130, 160, 95, 115, 80});
+    UiHelpers::setupTable(ui->todayTable, {190, 90, 90, 85, 120, 120});
+    UiHelpers::setupTable(ui->recentTable, {145, 180, 280, 110});
+    UiHelpers::setupTable(ui->candidatesTable, {155, 160, 65, 95, 95, 95, 95, 130});
+    UiHelpers::setupTable(ui->assignmentsTable, {135, 150, 240, 155, 70, 90});
+    UiHelpers::setupTable(ui->employeeStatsTable, {180, 330, 110});
     connect(ui->alertButton, &QPushButton::clicked, this, [this] {
         ui->availabilityFilter->setCurrentIndex(0);
         ui->positionFilter->setCurrentIndex(0);
@@ -260,12 +259,12 @@ void EmployeeModule::refresh()
     for (const auto &a : tasks) {
         const QString date = QDateTime::fromString(a.created(), Qt::ISODate).toString("dd/MM/yyyy HH:mm"),
                       state = a.completed() ? QStringLiteral("Terminée") : QStringLiteral("En cours");
-        addRow(ui->assignmentsTable,
-            {date, archived(a.name(), a.employeeId()), a.title(), a.specialty(), QString::number(a.hours()) + " h",
+        UiHelpers::addRow(ui->assignmentsTable,
+            {date, UiHelpers::archived(a.name(), a.employeeId()), a.title(), a.specialty(), QString::number(a.hours()) + " h",
                 state},
             a.id());
         if (ui->recentTable->rowCount() < 5) {
-            addRow(ui->recentTable, {date, archived(a.name(), a.employeeId()), a.title(), state}, a.id());
+            UiHelpers::addRow(ui->recentTable, {date, UiHelpers::archived(a.name(), a.employeeId()), a.title(), state}, a.id());
         }
     }
     for (const auto &a : pointages) {
@@ -273,9 +272,9 @@ void EmployeeModule::refresh()
             minutes += a.minutes();
             overtime += a.overtime();
             ++present;
-            addRow(ui->todayTable,
-                {a.name(), hm(a.arrival()), hm(a.departure()), QString::number(a.pause()) + " min",
-                    duration(a.minutes()), duration(a.overtime())},
+            UiHelpers::addRow(ui->todayTable,
+                {a.name(), UiHelpers::hm(a.arrival()), UiHelpers::hm(a.departure()), QString::number(a.pause()) + " min",
+                    UiHelpers::duration(a.minutes()), UiHelpers::duration(a.overtime())},
                 a.id());
         }
     }
@@ -290,8 +289,8 @@ void EmployeeModule::refresh()
         ui->kpiAvailableSub->setText(QStringLiteral("%1 %").arg(count ? available * 100 / count : 0));
         ui->kpiPresentValue->setText(QString::number(present));
         ui->kpiPresentSub->setText(QStringLiteral("sur %1").arg(count));
-        ui->kpiHoursValue->setText(duration(minutes));
-        ui->kpiHoursSub->setText(QStringLiteral("dont %1 sup.").arg(duration(overtime)));
+        ui->kpiHoursValue->setText(UiHelpers::duration(minutes));
+        ui->kpiHoursSub->setText(QStringLiteral("dont %1 sup.").arg(UiHelpers::duration(overtime)));
         ui->alertButton->setText(high ? QStringLiteral("Charge élevée : %1 employé%2   ›")
                                             .arg(high)
                                             .arg(high > 1 ? QStringLiteral("s") : QString())
@@ -341,7 +340,7 @@ void EmployeeModule::updateTeamGrid()
         auto *box = new QVBoxLayout(tile);
         box->setContentsMargins(12, 12, 12, 12);
         box->setSpacing(4);
-        auto *avatar = new QLabel(initials(e.name()));
+        auto *avatar = new QLabel(UiHelpers::initials(e.name()));
         avatar->setProperty("avatar", true);
         avatar->setFixedSize(38, 38);
         avatar->setAlignment(Qt::AlignCenter);

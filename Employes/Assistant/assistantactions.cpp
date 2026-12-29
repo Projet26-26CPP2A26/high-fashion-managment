@@ -17,87 +17,88 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-namespace {
-const QStringList Cards = {"01020304", "55667788", "AABBCCDD", "C0FFEE99"};
+class AssistantLookup {
+public:
+    static inline const QStringList Cards = {"01020304", "55667788", "AABBCCDD", "C0FFEE99"};
 
-QString badgeFrom(const QString &text)
-{
-    static const QList<QPair<QString, QString>> names = {{"bleue", "01020304"}, {"jaune", "55667788"},
-        {"rouge", "AABBCCDD"}, {"porte", "C0FFEE99"}, {"verte", "11223344"}};
-    const QString lower = text.toLower();
-    for (const auto &name : names) {
-        if (lower.contains(name.first)) {
-            return name.second;
-        }
-    }
-    return BadgeService::normalize(text);
-}
-
-bool catalogTask(const QString &wanted, TaskModel &model, QString &specialty)
-{
-    for (const QString &s : EmployeeRepository::specialties()) {
-        for (const TaskModel &m : TaskCatalog::forSpecialty(s)) {
-            if (m.title.compare(wanted, Qt::CaseInsensitive) == 0
-                || (wanted.size() > 4 && m.title.contains(wanted, Qt::CaseInsensitive))) {
-                model = m;
-                specialty = s;
-                return true;
+    static QString badgeFrom(const QString &text)
+    {
+        static const QList<QPair<QString, QString>> names = {{"bleue", "01020304"}, {"jaune", "55667788"},
+            {"rouge", "AABBCCDD"}, {"porte", "C0FFEE99"}, {"verte", "11223344"}};
+        const QString lower = text.toLower();
+        for (const auto &name : names) {
+            if (lower.contains(name.first)) {
+                return name.second;
             }
         }
+        return BadgeService::normalize(text);
     }
-    return false;
-}
 
-QString findPerson(const QString &text, const QVector<Employee> &staff, Employee &out)
-{
-    const QString wanted = QString(text).remove('#').trimmed();
-    bool numeric = false;
-    const int id = wanted.toInt(&numeric);
-    QVector<Employee> found;
-    for (const Employee &e : staff) {
-        if ((numeric && e.id() == id) || e.name().compare(wanted, Qt::CaseInsensitive) == 0
-            || e.reference().compare(wanted, Qt::CaseInsensitive) == 0) {
-            out = e;
+    static bool catalogTask(const QString &wanted, TaskModel &model, QString &specialty)
+    {
+        for (const QString &s : EmployeeRepository::specialties()) {
+            for (const TaskModel &m : TaskCatalog::forSpecialty(s)) {
+                if (m.title.compare(wanted, Qt::CaseInsensitive) == 0
+                    || (wanted.size() > 4 && m.title.contains(wanted, Qt::CaseInsensitive))) {
+                    model = m;
+                    specialty = s;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static QString findPerson(const QString &text, const QVector<Employee> &staff, Employee &out)
+    {
+        const QString wanted = QString(text).remove('#').trimmed();
+        bool numeric = false;
+        const int id = wanted.toInt(&numeric);
+        QVector<Employee> found;
+        for (const Employee &e : staff) {
+            if ((numeric && e.id() == id) || e.name().compare(wanted, Qt::CaseInsensitive) == 0
+                || e.reference().compare(wanted, Qt::CaseInsensitive) == 0) {
+                out = e;
+                return QString();
+            }
+            if (!wanted.isEmpty() && e.name().contains(wanted, Qt::CaseInsensitive)) {
+                found.append(e);
+            }
+        }
+        if (found.size() == 1) {
+            out = found.first();
             return QString();
         }
-        if (!wanted.isEmpty() && e.name().contains(wanted, Qt::CaseInsensitive)) {
-            found.append(e);
+        if (found.isEmpty()) {
+            return QStringLiteral("Aucun employé ne correspond à « %1 ».").arg(wanted);
         }
+        QStringList names;
+        for (const Employee &e : found) {
+            names << e.name();
+        }
+        return QStringLiteral("Plusieurs employés correspondent : %1. Précisez le nom complet.").arg(names.join(", "));
     }
-    if (found.size() == 1) {
-        out = found.first();
+
+    static QString personOf(const Employee &e)
+    {
+        return QStringLiteral("<b>%1</b> (%2)").arg(e.name().toHtmlEscaped(), e.reference());
+    }
+
+    static QString pick(const QString &wanted, const QStringList &allowed)
+    {
+        for (const QString &a : allowed) {
+            if (a.compare(wanted, Qt::CaseInsensitive) == 0) {
+                return a;
+            }
+        }
+        for (const QString &a : allowed) {
+            if (!wanted.isEmpty() && (a.contains(wanted, Qt::CaseInsensitive) || wanted.contains(a, Qt::CaseInsensitive))) {
+                return a;
+            }
+        }
         return QString();
     }
-    if (found.isEmpty()) {
-        return QStringLiteral("Aucun employé ne correspond à « %1 ».").arg(wanted);
-    }
-    QStringList names;
-    for (const Employee &e : found) {
-        names << e.name();
-    }
-    return QStringLiteral("Plusieurs employés correspondent : %1. Précisez le nom complet.").arg(names.join(", "));
-}
-
-QString personOf(const Employee &e)
-{
-    return QStringLiteral("<b>%1</b> (%2)").arg(e.name().toHtmlEscaped(), e.reference());
-}
-
-QString pick(const QString &wanted, const QStringList &allowed)
-{
-    for (const QString &a : allowed) {
-        if (a.compare(wanted, Qt::CaseInsensitive) == 0) {
-            return a;
-        }
-    }
-    for (const QString &a : allowed) {
-        if (!wanted.isEmpty() && (a.contains(wanted, Qt::CaseInsensitive) || wanted.contains(a, Qt::CaseInsensitive))) {
-            return a;
-        }
-    }
-    return QString();
-}
-}
+};
 
 void AdminAssistant::proposeAll(const QJsonArray &actions)
 {
@@ -154,7 +155,7 @@ QString AdminAssistant::propose(const QJsonObject &action)
     QString problem;
     const bool global = name == "affecter_toutes" || name == "ajouter_employe" || name == "traiter_revue";
     if (!global && (name != "affecter_tache" || !wanted.isEmpty())) {
-        problem = findPerson(wanted, people.loadEmployees(), who);
+        problem = AssistantLookup::findPerson(wanted, people.loadEmployees(), who);
     }
     if (problem.isEmpty()) {
         if (name == "affecter_toutes") {
@@ -180,7 +181,7 @@ QString AdminAssistant::badgeAction(const QJsonObject &args, const Employee &who
         if (current.isEmpty()) {
             return QStringLiteral("%1 n'a pas de badge.").arg(who.name());
         }
-        card(QStringLiteral("Retirer le badge de %1.").arg(personOf(who)), QStringLiteral("BADGE RETIRÉ"),
+        card(QStringLiteral("Retirer le badge de %1.").arg(AssistantLookup::personOf(who)), QStringLiteral("BADGE RETIRÉ"),
             [who](QString &message) {
                 BadgeService s;
                 if (!s.release(who.id())) {
@@ -194,9 +195,9 @@ QString AdminAssistant::badgeAction(const QJsonObject &args, const Employee &who
     }
     const QString given = args.value("badge").toString().trimmed();
     const QString admin = BadgeService::admin();
-    QString uid = given.isEmpty() ? QString() : badgeFrom(given);
+    QString uid = given.isEmpty() ? QString() : AssistantLookup::badgeFrom(given);
     if (given.isEmpty()) {
-        for (const QString &c : Cards) {
+        for (const QString &c : AssistantLookup::Cards) {
             if (c != admin && !service.employeeOf(c)) {
                 uid = c;
                 break;
@@ -246,7 +247,7 @@ QString AdminAssistant::taskAction(const QJsonObject &args, Employee who)
     }
     TaskModel model;
     QString specialty;
-    const bool known = catalogTask(title, model, specialty);
+    const bool known = AssistantLookup::catalogTask(title, model, specialty);
     if (known) {
         title = model.title;
     }
@@ -287,7 +288,7 @@ QString AdminAssistant::taskAction(const QJsonObject &args, Employee who)
     }
     pendingLoad[who.id()] += extra;
     card(QStringLiteral("Affecter « <b>%1</b> » (%2) à %3.")
-                .arg(title.toHtmlEscaped(), UiHelpers::duration(minutes), personOf(who))
+                .arg(title.toHtmlEscaped(), UiHelpers::duration(minutes), AssistantLookup::personOf(who))
             + QStringLiteral("<br><span style='color:#8f8c86'>%1 · charge %2 % → %3 %%4</span>")
                   .arg(who.specialty().toHtmlEscaped())
                   .arg(load)
@@ -385,7 +386,7 @@ QString AdminAssistant::employeeAction(const QString &name, const QJsonObject &a
     if (name == "supprimer_employe") {
         card(QStringLiteral("<span style='color:#f0b9bb'>Supprimer définitivement</span> %1 ? Ses tâches de production "
                             "et son badge seront supprimés.")
-                 .arg(personOf(who)),
+                 .arg(AssistantLookup::personOf(who)),
             QStringLiteral("EMPLOYÉ SUPPRIMÉ"), [this, who](QString &message) {
                 if (!people.deleteEmployee(who.id())) {
                     message = people.error();
@@ -411,7 +412,7 @@ QString AdminAssistant::employeeAction(const QString &name, const QJsonObject &a
         changes << QStringLiteral("e-mail : <b>%1</b>").arg(e.email().toHtmlEscaped());
     }
     if (!text("poste").isEmpty()) {
-        const QString position = pick(text("poste"), EmployeeRepository::positions());
+        const QString position = AssistantLookup::pick(text("poste"), EmployeeRepository::positions());
         if (position.isEmpty()) {
             return QStringLiteral("Poste inconnu. Postes possibles : %1.").arg(EmployeeRepository::positions().join(", "));
         }
@@ -419,7 +420,7 @@ QString AdminAssistant::employeeAction(const QString &name, const QJsonObject &a
         changes << QStringLiteral("poste : <b>%1</b>").arg(position.toHtmlEscaped());
     }
     if (!text("specialite").isEmpty()) {
-        const QString specialty = pick(text("specialite"), EmployeeRepository::specialties());
+        const QString specialty = AssistantLookup::pick(text("specialite"), EmployeeRepository::specialties());
         if (specialty.isEmpty()) {
             return QStringLiteral("Spécialité inconnue. Spécialités possibles : %1.")
                 .arg(EmployeeRepository::specialties().join(", "));
@@ -451,7 +452,7 @@ QString AdminAssistant::employeeAction(const QString &name, const QJsonObject &a
     }
     const QString summary = adding
         ? QStringLiteral("Ajouter l'employé <b>%1</b> :<br>%2").arg(e.name().toHtmlEscaped(), changes.join("<br>"))
-        : QStringLiteral("Modifier %1 :<br>%2").arg(personOf(who), changes.join("<br>"));
+        : QStringLiteral("Modifier %1 :<br>%2").arg(AssistantLookup::personOf(who), changes.join("<br>"));
     card(summary, adding ? QStringLiteral("EMPLOYÉ AJOUTÉ") : QStringLiteral("FICHE MODIFIÉE"),
         [this, e, adding](QString &message) {
             Employee saved = e;

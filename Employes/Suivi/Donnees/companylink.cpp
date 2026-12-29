@@ -7,20 +7,21 @@
 #include <QTimer>
 #include <algorithm>
 
-namespace {
-QString keyOf(int employeeId, const QDate &day)
-{
-    return QStringLiteral("%1|%2").arg(employeeId).arg(day.toString(Qt::ISODate));
-}
-QTime minute(const QDateTime &t)
-{
-    return QTime(t.time().hour(), t.time().minute());
-}
-int hoursOf(int seconds)
-{
-    return std::clamp((seconds + 3599) / 3600, 1, 40);
-}
-}
+class LinkFormat {
+public:
+    static QString keyOf(int employeeId, const QDate &day)
+    {
+        return QStringLiteral("%1|%2").arg(employeeId).arg(day.toString(Qt::ISODate));
+    }
+    static QTime minute(const QDateTime &t)
+    {
+        return QTime(t.time().hour(), t.time().minute());
+    }
+    static int hoursOf(int seconds)
+    {
+        return std::clamp((seconds + 3599) / 3600, 1, 40);
+    }
+};
 
 CompanyLink::CompanyLink(EmployeeRepository &repository, ActivityStore &store, ActivityBoard &board, QObject *parent)
     : QObject(parent)
@@ -46,7 +47,7 @@ void CompanyLink::loadAttendance()
             loaded = m_repository.clockIn(a.employeeId, a.arrival);
         }
         if (loaded) {
-            m_saved.insert(keyOf(a.employeeId, a.day), QString());
+            m_saved.insert(LinkFormat::keyOf(a.employeeId, a.day), QString());
         }
     }
 }
@@ -83,10 +84,10 @@ bool CompanyLink::syncAttendance()
             }
         }
         if (!found) {
-            touched |= m_repository.clockIn(id, minute(s.login));
+            touched |= m_repository.clockIn(id, LinkFormat::minute(s.login));
         }
         if (s.ended()) {
-            const QTime arrival = found ? found->arrival() : minute(s.login), departure = minute(s.logout);
+            const QTime arrival = found ? found->arrival() : LinkFormat::minute(s.login), departure = LinkFormat::minute(s.logout);
             const int presence = arrival.secsTo(departure) / 60;
             const int outside = std::max(0, int(s.login.secsTo(s.logout)) - s.work - s.pause - s.idle - s.off);
             const int pause = std::min(240, (s.pause + outside) / 60);
@@ -102,7 +103,7 @@ bool CompanyLink::syncAttendance()
         if (!a.employeeId()) {
             continue;
         }
-        const QString key = keyOf(a.employeeId(), a.day());
+        const QString key = LinkFormat::keyOf(a.employeeId(), a.day());
         const QString value =
             a.arrival().toString("HH:mm") + a.departure().toString("HH:mm") + QString::number(a.pause());
         present.insert(key);
@@ -142,7 +143,7 @@ bool CompanyLink::syncTasks()
             continue;
         }
         if (m_repository.assign(id, t.title, t.specialty.isEmpty() ? m_board.employee(t.who).specialty() : t.specialty,
-                hoursOf(t.planned))) {
+                LinkFormat::hoursOf(t.planned))) {
             m_taskOf.insert(m_repository.assignments().first().id(), t.id);
             touched = true;
         }
@@ -195,7 +196,7 @@ bool CompanyLink::syncTasks()
 QString CompanyLink::assignTask(int employeeId, const QString &title, int minutes)
 {
     const Employee e = m_repository.findEmployee(employeeId);
-    if (!m_repository.assign(employeeId, title, e.specialty(), hoursOf(minutes * 60))) {
+    if (!m_repository.assign(employeeId, title, e.specialty(), LinkFormat::hoursOf(minutes * 60))) {
         return m_repository.error();
     }
 

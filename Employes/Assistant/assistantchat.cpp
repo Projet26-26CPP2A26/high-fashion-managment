@@ -17,36 +17,36 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-using namespace AssistantText;
 
-namespace {
-QByteArray apiKey()
-{
-    const QByteArray env = qgetenv("GEMINI_API_KEY").trimmed();
-    if (!env.isEmpty()) {
-        return env;
-    }
-    QDir dir(QCoreApplication::applicationDirPath());
-    for (int i = 0; i < 6; ++i) {
-        QFile file(dir.filePath(QStringLiteral("ai.env")));
-        if (file.open(QIODevice::ReadOnly)) {
-            for (const QByteArray &line : file.readAll().split('\n')) {
-                if (line.trimmed().startsWith("GEMINI_API_KEY=")) {
-                    return line.trimmed().mid(15).trimmed();
+class AssistantKey {
+public:
+    static QByteArray apiKey()
+    {
+        const QByteArray env = qgetenv("GEMINI_API_KEY").trimmed();
+        if (!env.isEmpty()) {
+            return env;
+        }
+        QDir dir(QCoreApplication::applicationDirPath());
+        for (int i = 0; i < 6; ++i) {
+            QFile file(dir.filePath(QStringLiteral("ai.env")));
+            if (file.open(QIODevice::ReadOnly)) {
+                for (const QByteArray &line : file.readAll().split('\n')) {
+                    if (line.trimmed().startsWith("GEMINI_API_KEY=")) {
+                        return line.trimmed().mid(15).trimmed();
+                    }
                 }
             }
+            if (!dir.cdUp()) {
+                break;
+            }
         }
-        if (!dir.cdUp()) {
-            break;
-        }
+        return QSettings(QStringLiteral("HKEY_CURRENT_USER\\Environment"), QSettings::NativeFormat)
+            .value(QStringLiteral("GEMINI_API_KEY"))
+            .toString()
+            .trimmed()
+            .toUtf8();
     }
-    return QSettings(QStringLiteral("HKEY_CURRENT_USER\\Environment"), QSettings::NativeFormat)
-        .value(QStringLiteral("GEMINI_API_KEY"))
-        .toString()
-        .trimmed()
-        .toUtf8();
-}
-}
+};
 
 void AdminAssistant::ask(const QString &raw)
 {
@@ -57,7 +57,7 @@ void AdminAssistant::ask(const QString &raw)
     input->clear();
     suggestions->hide();
     bubble(question, "mine");
-    const QByteArray key = apiKey();
+    const QByteArray key = AssistantKey::apiKey();
     if (key.isEmpty()) {
         bubble(QStringLiteral("Clé API absente. Ajoutez la ligne GEMINI_API_KEY=votre_clé dans le fichier ai.env à la "
                               "racine du projet."),
@@ -94,13 +94,13 @@ void AdminAssistant::ask(const QString &raw)
             settle(QStringLiteral("Réponse interrompue."));
             return;
         }
-        const QString system = QString::fromUtf8(Rules) + "\n\n<guide>\n" + QString::fromUtf8(Guide)
+        const QString system = QString::fromUtf8(AssistantText::Rules) + "\n\n<guide>\n" + QString::fromUtf8(AssistantText::Guide)
             + "\n</guide>\n<donnees>\n" + dashboard() + "\n" + context() + "\nAlertes en cours : "
             + (current.isEmpty() ? QStringLiteral("aucune") : current.join(" ; ")) + "\n</donnees>";
         const QJsonObject body{{"system_instruction", QJsonObject{{"parts", QJsonArray{QJsonObject{{"text", system}}}}}},
-            {"contents", history}, {"tools", tools()}, {"generationConfig", config}};
+            {"contents", history}, {"tools", AssistantText::tools()}, {"generationConfig", config}};
         QNetworkRequest request(QUrl(QStringLiteral("https://%1/v1beta/models/%2:streamGenerateContent?alt=sse")
-                .arg(QString::fromLatin1(Host), chosen.isEmpty() ? QStringLiteral("gemini-flash-lite-latest") : chosen)));
+                .arg(QString::fromLatin1(AssistantText::Host), chosen.isEmpty() ? QStringLiteral("gemini-flash-lite-latest") : chosen)));
         request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         request.setRawHeader("x-goog-api-key", key);
         request.setTransferTimeout(60000);

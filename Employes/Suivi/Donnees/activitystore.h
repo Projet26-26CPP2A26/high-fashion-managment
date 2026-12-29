@@ -34,9 +34,11 @@ public:
     }
 };
 
-namespace WorkRules {
-const int Day = 8 * 3600, Pause = 3600;
-}
+class WorkRules {
+public:
+    static inline const int Day = 8 * 3600, Pause = 3600;
+    static QString clockText(int seconds);
+};
 
 class WorkTask {
 public:
@@ -139,5 +141,3 @@ private:
     QVector<WorkTask> readTasks(QSqlQuery &query);
     QString m_connection, m_error;
 };
-
-QString clockText(int seconds);

@@ -6,13 +6,14 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-double ease(double v)
-{
-    v = std::clamp(v, 0.0, 1.0);
-    return 1 - std::pow(1 - v, 3);
-}
-}
+class LoginAnimationTools {
+public:
+    static double ease(double v)
+    {
+        v = std::clamp(v, 0.0, 1.0);
+        return 1 - std::pow(1 - v, 3);
+    }
+};
 
 LoginScene::LoginScene(QWidget *parent)
     : QWidget(parent)
@@ -83,13 +84,13 @@ void LoginScene::paintEvent(QPaintEvent *)
     const QPointF center(width() / 2.0, height() * 0.33);
     const double breath = 0.5 + 0.5 * std::sin(m_t * 0.9);
     QRadialGradient glow(center, 190 + 14 * breath);
-    glow.setColorAt(0, QColor(226, 207, 159, int((34 + 16 * breath) * ease(m_t / 1.6))));
+    glow.setColorAt(0, QColor(226, 207, 159, int((34 + 16 * breath) * LoginAnimationTools::ease(m_t / 1.6))));
     glow.setColorAt(1, QColor(226, 207, 159, 0));
     const double reach = 191 + 14 * breath;
     p.fillRect(QRectF(center.x() - reach, center.y() - reach, reach * 2, reach * 2).toAlignedRect() & rect(), glow);
 
     for (int line = 4; line >= 0; --line) {
-        const double drawn = width() * ease((m_t - 0.2 - line * 0.12) / 2.0);
+        const double drawn = width() * LoginAnimationTools::ease((m_t - 0.2 - line * 0.12) / 2.0);
         if (drawn <= 4) {
             continue;
         }
@@ -118,13 +119,13 @@ void LoginScene::paintEvent(QPaintEvent *)
         p.drawEllipse(tail, 3.2, 2.2);
     }
 
-    const double ring = m_ringsVisible ? ease((m_t - 0.15) / 1.3) : 0;
+    const double ring = m_ringsVisible ? LoginAnimationTools::ease((m_t - 0.15) / 1.3) : 0;
     p.setPen(QPen(QColor(226, 207, 159, 150), 1.4, Qt::SolidLine, Qt::RoundCap));
     p.setBrush(Qt::NoBrush);
     p.drawArc(QRectF(center.x() - 82, center.y() - 82, 164, 164), int((90 + m_t * 12) * 16), -int(300 * 16 * ring));
     p.setPen(QPen(QColor(226, 207, 159, 70), 1));
     p.drawArc(QRectF(center.x() - 92, center.y() - 92, 184, 184), int((200 - m_t * 9) * 16), int(220 * 16 * ring));
-    const double shown = ease((m_t - 0.35) / 0.9);
+    const double shown = LoginAnimationTools::ease((m_t - 0.35) / 0.9);
     p.save();
     p.setOpacity(shown);
     p.translate(center);
@@ -151,7 +152,7 @@ void LoginScene::paintEvent(QPaintEvent *)
     const double base = height() * 0.33 + 152;
     const double sweep = std::fmod(m_t, 5.0) / 5.0 * 3.0 - 0.6;
     for (int i = 0; i < word.size(); ++i) {
-        const double a = ease((m_t - 0.7 - i * 0.11) / 0.7);
+        const double a = LoginAnimationTools::ease((m_t - 0.7 - i * 0.11) / 0.7);
         const double shine = std::exp(-std::pow((sweep - i / 4.0) / 0.22, 2));
         QColor color(233 + int(22 * shine), 216 + int(34 * shine), 168 + int(70 * shine));
         color.setAlphaF(a);
@@ -160,7 +161,7 @@ void LoginScene::paintEvent(QPaintEvent *)
         x += fm.horizontalAdvance(word[i]) + gap;
     }
 
-    const double text = ease((m_t - 1.4) / 0.9);
+    const double text = LoginAnimationTools::ease((m_t - 1.4) / 0.9);
     QFont small("Inter", 10);
     p.setFont(small);
     p.setPen(QColor(201, 196, 184, int(255 * text)));

@@ -1,7 +1,6 @@
 #include "icons.h"
 
-namespace Icons {
-QPixmap pixmap(Kind kind, const QColor &color, int size)
+QPixmap Icons::pixmap(Kind kind, const QColor &color, int size)
 {
     const qreal ratio = qApp && qApp->primaryScreen() ? qApp->primaryScreen()->devicePixelRatio() : 1.0;
     QPixmap image(int(size * ratio), int(size * ratio));
@@ -174,11 +173,10 @@ QPixmap pixmap(Kind kind, const QColor &color, int size)
     return image;
 }
 
-QIcon nav(Kind kind, const QColor &rest, const QColor &active)
+QIcon Icons::nav(Kind kind, const QColor &rest, const QColor &active)
 {
     QIcon icon;
     icon.addPixmap(pixmap(kind, rest), QIcon::Normal, QIcon::Off);
     icon.addPixmap(pixmap(kind, active), QIcon::Normal, QIcon::On);
     return icon;
-}
 }

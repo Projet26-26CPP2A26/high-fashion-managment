@@ -3,7 +3,6 @@
 #include "icons.h"
 #include "uihelpers.h"
 
-using namespace UiHelpers;
 
 void EmployeeModule::refreshCandidates()
 {
@@ -11,7 +10,7 @@ void EmployeeModule::refreshCandidates()
     ui->candidatesTable->setRowCount(0);
     candidates = repo.rank(ui->taskSpecialty->currentText(), ui->taskHours->value());
     for (const auto &c : candidates) {
-        addRow(ui->candidatesTable,
+        UiHelpers::addRow(ui->candidatesTable,
             {c.employee().name(), c.employee().specialty(), QString::number(c.employee().load()) + " %",
                 QString::number(c.specialtyPoints()), QString::number(c.loadPoints()),
                 QString::number(c.capacityPoints()), QString::number(c.score()),
@@ -39,7 +38,7 @@ void EmployeeModule::assignTask()
     if (!id) {
         return;
     }
-    if (confirm(this,
+    if (UiHelpers::confirm(this,
             QStringLiteral("Affecter « %1 » (%2 h) à %3 ?")
                 .arg(ui->taskTitle->text())
                 .arg(ui->taskHours->value())
@@ -52,7 +51,7 @@ void EmployeeModule::assignTask()
 void EmployeeModule::completeTask()
 {
     const int id = selectedId(ui->assignmentsTable);
-    if (id && confirm(this, "Marquer cette tâche comme terminée et libérer sa charge ?")) {
+    if (id && UiHelpers::confirm(this, "Marquer cette tâche comme terminée et libérer sa charge ?")) {
         report(repo.completeAssignment(id), "Tâche terminée ; capacité libérée.");
     }
 }
