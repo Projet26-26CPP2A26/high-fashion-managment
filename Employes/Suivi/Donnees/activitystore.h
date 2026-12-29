@@ -16,7 +16,6 @@ public:
     int work = 0, pause = 0, idle = 0, off = 0;
     QString nextTask;
     int taskSpent = 0, taskPlanned = 0, tasksDone = 0, tasksTotal = 0;
-    // Vrai seulement si le poste de l'employé est connecté au serveur en ce moment.
     bool online = false;
 
     bool ended() const
@@ -45,7 +44,6 @@ class WorkTask {
 public:
     enum State { Todo, Current, Done, Submitted, Rework };
     int id = 0, planned = 0, spent = 0, state = Todo, stepsDone = 0, rating = 0;
-    // Numéro du fichier joint, gardé par le serveur, et son nom.
     int attachment = 0;
     QString who, title, specialty, details, note, file, feedback;
     QStringList steps;
@@ -76,13 +74,11 @@ public:
     QString who, label, via, kind, detail;
 };
 
-// Ce que l'ouverture d'une journée apprend au poste de l'employé.
 class DayStart {
 public:
     int work = 0, pause = 0, sessionsEver = 0, sessionsToday = 0;
 };
 
-// Activité de l'équipe, lue et modifiée sur le serveur.
 class ActivityStore {
 public:
     QString error() const
@@ -90,10 +86,8 @@ public:
         return m_error;
     }
 
-    // Poste de l'employé
     bool start(WorkSession &session, DayStart *day);
     static QJsonObject totals(const WorkSession &session);
-    // Travail gardé sur ce poste tant que le serveur ne l'a pas reçu ; message : celui qui n'a pas pu partir.
     static void keepForLater(const WorkSession &session, const QJsonObject &message);
     static void forgetKept(const WorkSession &session);
     QVector<WorkTask> myTasks(double *rating = nullptr);
@@ -102,7 +96,6 @@ public:
     bool setSteps(int id, int mask);
     bool submit(const WorkTask &task, const QString &note, const QString &file);
 
-    // Poste du responsable
     QVector<WorkSession> sessions(const QDate &day);
     QVector<ActivityEvent> events(const QDate &day, const QString &who = QString());
     QVector<WorkTask> tasks(const QString &who);

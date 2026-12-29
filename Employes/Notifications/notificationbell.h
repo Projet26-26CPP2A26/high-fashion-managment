@@ -4,7 +4,6 @@
 
 class QListWidget;
 
-// Cloche de la barre du haut : messages reçus du serveur, avec le nombre de non lus.
 class NotificationBell : public QPushButton {
     Q_OBJECT
 public:

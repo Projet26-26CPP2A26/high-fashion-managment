@@ -62,7 +62,6 @@ signals:
 
 protected:
     void announce(int index);
-    // Relance « recharger » dès que le serveur annonce un changement sur l'un de ces sujets.
     void suivre(const QStringList &sujets, const std::function<void()> &recharger);
     void showEvent(QShowEvent *event) override;
 

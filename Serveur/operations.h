@@ -28,7 +28,6 @@ public:
     QString message;
     QSet<QString> sujets;
     QSet<int> employes;
-    // Notifications déjà enregistrées, à montrer tout de suite : compte → contenu.
     QList<QPair<int, QJsonObject>> avis;
     bool secret = false;
     bool deja = false;
@@ -48,7 +47,6 @@ public:
     static constexpr int CalculsMax = 32;
     using Fonction = std::function<Resultat(const Appelant &, const QJsonObject &)>;
 
-    // Calcul long : préparé dans le fil principal, calculé à part, terminé dans le fil principal.
     using Suite = std::function<Resultat()>;
     using Travail = std::function<Suite()>;
     using Preparation = std::function<Travail(const Appelant &, const QJsonObject &)>;

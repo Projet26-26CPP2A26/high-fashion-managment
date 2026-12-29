@@ -4,7 +4,6 @@
 
 class Employee;
 
-// Séances de travail, tâches, dépôts, pointages, badges et journal de l'équipe.
 class Activite {
 public:
     static constexpr int TailleMax = 10 * 1024 * 1024;
@@ -15,7 +14,6 @@ public:
     std::function<QDateTime()> heure = [] {
         return QDateTime::currentDateTime();
     };
-    // Connexions réellement ouvertes en ce moment, données par le serveur.
     std::function<QSet<int>()> connexions = [] {
         return QSet<int>();
     };
@@ -66,6 +64,5 @@ private:
     Resultat journal(const QJsonObject &args);
     Resultat passages(const QJsonObject &args);
 
-    // Poste qui tient chaque séance ouverte : séance → connexion.
     QHash<int, int> m_tenues;
 };

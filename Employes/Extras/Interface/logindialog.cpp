@@ -243,7 +243,6 @@ void LoginDialog::showNotice(const QString &text)
         m_error->showError(QStringLiteral("Session terminée"), text);
         return;
     }
-    // Les autres pages n'ont pas de zone d'erreur ; la fenêtre finit d'abord d'arriver.
     QTimer::singleShot(1200, this, [this, text] {
         DialogSkin::warn(this, QStringLiteral("Session terminée"), text);
     });
@@ -519,7 +518,6 @@ QString LoginDialog::scanBadge(const QString &line)
     const QJsonObject account = r.donnees.toObject();
     m_busy = true;
     if (account.value("temporaire").toBool()) {
-        // La carte n'attend pas la fin de la saisie du nouveau mot de passe.
         QTimer::singleShot(Motion::Base, this, [this, account] {
             m_busy = false;
             const bool entered = enter(account, QString());

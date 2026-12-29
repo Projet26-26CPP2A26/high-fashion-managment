@@ -43,7 +43,6 @@ void SectionBar::resizeEvent(QResizeEvent *event)
     fit();
 }
 
-// Fenêtre étroite : les onglets perdent leur icône plutôt que de se recouvrir.
 void SectionBar::fit()
 {
     int texts = 0;

@@ -54,7 +54,6 @@ void Transport::configurer(const ClientConfig &config)
 {
     fermer();
     m_config = config;
-    // Aucune autorité n'est acceptée : seule l'empreinte enregistrée ouvre la connexion.
     m_tls = QSslConfiguration::defaultConfiguration();
     m_tls.setCaCertificates({});
     m_tls.setProtocol(QSsl::TlsV1_2OrLater);
@@ -219,7 +218,6 @@ void Transport::perdre()
     if (m_etat.exchange(Coupe) != Coupe) {
         emit coupe(m_session);
     }
-    // Rien n'arrivera plus par ce réseau : les écrans qui attendent sont prévenus tout de suite.
     const QList<QNetworkReply *> enCours = m_cours.keys();
     for (QNetworkReply *reply : enCours) {
         reply->abort();
@@ -236,7 +234,6 @@ void Transport::veiller()
     if (m_etat != EnLigne) {
         return;
     }
-    // Une demande tarde : la prise est interrogée aussitôt, sauf si un gros fichier occupe le réseau.
     bool lente = false, gros = false;
     for (const Cours &c : std::as_const(m_cours)) {
         lente = lente || c.depuis.hasExpired(kLent);

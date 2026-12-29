@@ -157,7 +157,6 @@ void EmployeesPage::watchCounters()
             reviews();
         }
     });
-    // Les compteurs partent après la création de la barre des sections.
     QMetaObject::invokeMethod(
         this,
         [this, refusals, reviews] {

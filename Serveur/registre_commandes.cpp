@@ -124,7 +124,6 @@ void Registre::commandes(Operations &ops)
         Scores::recalculer(client);
         return Resultat::reussi({}, kSujets + QSet<QString>{QStringLiteral("production")});
     });
-    // Commande, matières et stock dans une seule transaction : tout est enregistré, ou rien.
     ops.ajouter("commandes.creerDepuisDevis", Acces::Admin, true, [](const Appelant &, const QJsonObject &o) {
         Commande c(o.value("commande").toObject());
         const bool vip = c.inserer();

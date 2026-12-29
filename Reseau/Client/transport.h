@@ -9,7 +9,6 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QWebSocket;
 
-// Vit dans le fil réseau : aucune méthode, sauf etat(), n'est appelée depuis les écrans.
 class Transport : public QObject {
     Q_OBJECT
 public:
@@ -47,7 +46,6 @@ private:
     QWebSocket *m_prise = nullptr;
     QTimer m_veille, m_retour;
     QElapsedTimer m_vue, m_ping;
-    // Demandes en cours ; m_doute mesure le temps depuis lequel une vérification de la prise attend sa réponse.
     class Cours {
     public:
         QElapsedTimer depuis;

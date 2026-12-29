@@ -16,7 +16,6 @@ Refus disparue()
     return {Erreur::Introuvable, QStringLiteral("Cette tâche n'existe plus.")};
 }
 
-// Le contenu doit correspondre au type annoncé : un programme renommé en .pdf est refusé.
 bool contenuValable(const QString &nom, const QByteArray &contenu)
 {
     const QString type = QFileInfo(nom).suffix().toLower();

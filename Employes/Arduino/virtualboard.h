@@ -8,7 +8,6 @@
 class QTimer;
 class QPainter;
 
-// Copie à l'écran de l'afficheur du lecteur de badges.
 class VirtualBoard : public QWidget {
 public:
     explicit VirtualBoard(QWidget *parent = nullptr);

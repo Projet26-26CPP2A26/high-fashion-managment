@@ -7,14 +7,12 @@ class Employee;
 class QLineEdit;
 class QPushButton;
 
-// Mot de passe temporaire, montré une seule fois.
 class SecretLabel : public QLabel {
 public:
     SecretLabel();
     void montrer(const QString &secret);
 };
 
-// Compte d'accès d'un employé : création, mot de passe temporaire, blocage.
 class CompteDialog : public QDialog {
 public:
     CompteDialog(const Employee &employe, QWidget *parent);

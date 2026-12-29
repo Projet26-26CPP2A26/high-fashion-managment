@@ -160,7 +160,6 @@ int main(int argc, char *argv[])
     std::unique_ptr<LoginDialog> next(new LoginDialog);
     std::unique_ptr<EmployeeDesk> desk;
     std::unique_ptr<MainWindow> window;
-    // Raison donnée par le serveur quand il ferme une session.
     QString ended;
     const auto endSession = [&api, &ended] {
         if (ended.isEmpty()) {
@@ -177,7 +176,6 @@ int main(int argc, char *argv[])
         if (overlay) {
             overlay->waitExpanded();
             overlay->waitMessage();
-            // Les écrans de la session fermée ne doivent plus recevoir les données de la suivante.
             desk.reset();
             window.reset();
             login->arriveFrom(overlay);

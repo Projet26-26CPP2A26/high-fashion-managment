@@ -16,7 +16,6 @@ public:
     static ReglagesBase lire(const QString &fichier);
 };
 
-// Connexion unique du serveur à Oracle. À n'utiliser que dans le fil du serveur.
 namespace Base {
 void configurer(const ReglagesBase &reglages);
 bool prete();

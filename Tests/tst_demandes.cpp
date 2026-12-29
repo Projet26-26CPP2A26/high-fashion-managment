@@ -205,7 +205,6 @@ private slots:
         faire("connexion.motdepasse", {}, {{"identifiant", "MonMotDePasse!"}, {"motdepasse", "faux"}});
         QCOMPARE(notes.size(), 2);
         QVERIFY(notes[0].contains("demandes.clara"));
-        // Un mot de passe tapé dans la mauvaise case ne doit jamais être écrit dans le journal.
         QVERIFY(!notes[1].contains("motdepasse", Qt::CaseInsensitive));
     }
 

@@ -4,7 +4,6 @@
 #include <QJsonObject>
 #include <QVector>
 
-// Demande d'un employé au responsable RH, telle que le serveur l'envoie.
 class Demande {
 public:
     int id = 0;

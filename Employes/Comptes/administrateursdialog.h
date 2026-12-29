@@ -8,7 +8,6 @@ class QListWidget;
 class QPushButton;
 class SecretLabel;
 
-// Comptes des administrateurs, et mot de passe de celui qui est connecté.
 class AdministrateursDialog : public QDialog {
 public:
     explicit AdministrateursDialog(QWidget *parent);

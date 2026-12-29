@@ -28,7 +28,6 @@
 #include <functional>
 
 namespace {
-// Dernier badge copié, propre à ce poste.
 const QString kCopy = QStringLiteral("badges/copie");
 
 QFrame *card(QLayout *content)

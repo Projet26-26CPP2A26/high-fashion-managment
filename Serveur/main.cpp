@@ -85,7 +85,6 @@ int choisirSecret(Comptes &comptes, const QString &identifiant, bool nouveau)
     return r.ok() ? 0 : 1;
 }
 
-// Un clic dans la fenêtre du serveur y ouvre une sélection de texte, qui suspendrait tous les postes.
 void ignorerLesClics()
 {
     const HANDLE entree = GetStdHandle(STD_INPUT_HANDLE);

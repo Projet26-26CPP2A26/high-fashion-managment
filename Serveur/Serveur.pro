@@ -9,7 +9,6 @@ INCLUDEPATH += $$PWD $$RACINE/Reseau/Commun $$RACINE/Employes/Crud $$RACINE/Empl
 
 HEADERS += $$files($$PWD/*.h) $$files($$RACINE/Reseau/Commun/*.h) $$RACINE/Employes/Arduino/badgeservice.h
 SOURCES += $$files($$PWD/*.cpp) $$files($$RACINE/Reseau/Commun/*.cpp)
-# Fiches et règles communes au serveur et aux postes.
 SOURCES += $$RACINE/Employes/Crud/employee.cpp $$RACINE/Employes/Crud/employeerepository.cpp $$RACINE/Employes/Crud/employeerepository_sql.cpp
 SOURCES += $$RACINE/Employes/Arduino/badgeservice.cpp $$RACINE/Employes/Suivi/Donnees/taskcatalog.cpp
 SOURCES += $$RACINE/Clients/Crud/client.cpp $$RACINE/Matieres/Crud/material.cpp $$RACINE/Matieres/Crud/materialrepository.cpp $$RACINE/Production/Crud/productionstore.cpp

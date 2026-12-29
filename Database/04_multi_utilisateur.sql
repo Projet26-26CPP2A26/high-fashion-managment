@@ -1,7 +1,6 @@
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET DEFINE OFF
 
--- Ajoute les tables partagées. Relançable : ce qui existe déjà est laissé tel quel.
 DECLARE
   PROCEDURE faire(instruction VARCHAR2) IS
     existe EXCEPTION;

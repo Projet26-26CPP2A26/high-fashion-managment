@@ -21,7 +21,6 @@ public:
     QJsonValue donnees;
     QStringList sujets;
     bool reprise = false;
-    // Le serveur avait déjà fait cet enregistrement.
     bool deja = false;
 };
 
@@ -57,7 +56,6 @@ private:
         QJsonValue donnees;
         QStringList sujets;
     };
-    // Enregistrement resté sans réponse : le serveur l'a peut-être fait.
     class Doute {
     public:
         QString requete;

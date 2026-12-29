@@ -33,7 +33,6 @@ public:
     void start();
     void arriveFrom(MorphOverlay *overlay);
     void reject() override;
-    // Réponse du serveur à la connexion : compte, rôle, employé, nom.
     const QJsonObject &account() const
     {
         return m_account;
@@ -49,7 +48,6 @@ public:
 private:
     void submit();
     void refuse(const QString &title, const QString &text);
-    // Ouvre la session reçue ; faux si le mot de passe temporaire n'a pas été remplacé.
     bool enter(const QJsonObject &account, const QString &password);
     QString scanBadge(const QString &line);
     void answerBadge(bool ok, const QString &text);

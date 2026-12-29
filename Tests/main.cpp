@@ -13,7 +13,6 @@ int main(int argc, char *argv[])
     int echecs = 0, suites = 0;
     for (const Suite::Fabrique &fabrique : Suite::toutes()) {
         const std::unique_ptr<QObject> suite(fabrique());
-        // AUREA_SUITE=TestDemandes ne lance que cette partie.
         const QString seule = qEnvironmentVariable("AUREA_SUITE");
         if (!seule.isEmpty() && seule != QLatin1String(suite->metaObject()->className())) {
             continue;

@@ -27,7 +27,6 @@ DemandesBoard::DemandesBoard(QWidget *parent)
     auto *carte = new QFrame;
     carte->setProperty("card", true);
     auto *fond = new QVBoxLayout(carte);
-    // À droite, la place du bouton de l'assistant.
     fond->setContentsMargins(18, 14, 96, 14);
     fond->setSpacing(10);
     m_detail = new QLabel;

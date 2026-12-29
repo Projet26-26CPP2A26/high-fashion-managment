@@ -76,7 +76,6 @@ int Charge::poste(const QStringList &reglages)
         return acceptees + refusees == creees && avis >= creees;
     };
     attendre(toutDecide, 200000);
-    // Un avis en double arriverait dans la foulée.
     attendre([] { return false; }, 500);
     erreurs.removeDuplicates();
     const QByteArray bilan = QJsonDocument(QJsonObject{{"creees", creees}, {"erreurs", erreurs.join(" | ")}, {"avis", avis},

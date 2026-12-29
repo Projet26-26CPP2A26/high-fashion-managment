@@ -29,7 +29,6 @@ public:
     void tick(const QDateTime &now, int idleSeconds);
     void finish(const QString &reason);
     void leaveByBadge();
-    // Session fermée par le serveur : les totaux restent sur ce poste pour la prochaine ouverture.
     void expel();
     void setBadgeExit(bool on);
     const DayStart &dayStart() const
@@ -42,7 +41,6 @@ public:
     }
     void showPage(int index);
     bool submitTask(const QString &note, const QString &file);
-    // Faux si la fin de journée attend encore d'être envoyée au serveur.
     bool sent() const
     {
         return m_sent;
@@ -116,6 +114,5 @@ private:
     bool m_byBadge = false, m_saving = false, m_saveAgain = false;
     double m_rating = 0;
     DayStart m_day;
-    // Lignes de journal pas encore reçues par le serveur.
     QVector<ActivityEvent> m_unsent;
 };

@@ -71,7 +71,6 @@ Operations::Travail Comptes::connecter(const QString &saisi, const QString &motD
     const QString identifiant = normaliser(saisi);
     Fiche fiche = lire(QStringLiteral("identifiant = ?"), identifiant);
     if (!fiche.id) {
-        // Même durée de calcul que pour un compte existant.
         fiche.empreinte.sel = QByteArray(MotDePasse::TailleSel, 'x');
         fiche.empreinte.hache = QByteArray(MotDePasse::TailleHache, 'x');
         fiche.empreinte.iterations = MotDePasse::Iterations;
@@ -87,7 +86,6 @@ Operations::Travail Comptes::connecter(const QString &saisi, const QString &motD
             if (!actuelle.actif || actuelle.empreinte.hache != hache) {
                 noterEchec(identifiant);
                 if (refusee) {
-                    // Un nom inconnu n'est pas recopié : ce peut être un mot de passe tapé dans la mauvaise case.
                     refusee(QStringLiteral("Connexion refusée"), QStringLiteral("LIGNE"),
                         id ? identifiant : QStringLiteral("Identifiant inconnu"));
                 }

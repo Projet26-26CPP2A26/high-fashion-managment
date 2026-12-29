@@ -1,4 +1,3 @@
-# Les classes du client, testées contre le vrai programme serveur. Aucun SQL ici.
 QT = core gui network websockets testlib
 CONFIG += console c++17 release
 CONFIG -= app_bundle debug_and_release

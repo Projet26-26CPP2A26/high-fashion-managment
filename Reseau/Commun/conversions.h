@@ -7,7 +7,6 @@
 #include <QJsonObject>
 #include <QVector>
 
-// Traduction des fiches entre les postes et le serveur.
 QJsonObject versJson(const Employee &e);
 Employee employeDe(const QJsonObject &o);
 QJsonObject versJson(const Client &c);

@@ -139,7 +139,6 @@ QSqlQuery Base::executer(const QString &sql, const QVariantList &valeurs)
 
 int Base::suivant(const QString &table)
 {
-    // Les données d'origine ont été insérées avec des numéros fixes : la séquence doit les dépasser.
     QSqlQuery q = executer(QStringLiteral("SELECT NVL(MAX(id), 0) FROM ") + table);
     const int dernier = q.next() ? q.value(0).toInt() : 0;
     for (;;) {
