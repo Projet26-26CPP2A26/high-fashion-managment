@@ -6,6 +6,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTableWidget>
+#include <cmath>
+#include <algorithm>
 
 TableAnimation::TableAnimation(QTableWidget *table) : QStyledItemDelegate(table), m_table(table)
 {
@@ -46,7 +48,7 @@ TableAnimation::TableAnimation(QTableWidget *table) : QStyledItemDelegate(table)
             m_table->viewport()->update();
     });
     for (int c = 0; c < table->columnCount(); ++c)
-        if (header(c) == QStringLiteral("État"))
+        if (header(c) == QString("État"))
             m_pulse.start(50);
 }
 
@@ -130,15 +132,14 @@ void TableAnimation::paint(QPainter *p, const QStyleOptionViewItem &option, cons
     p->setOpacity(std::clamp(in, 0.0, 1.0));
     p->translate(0, 26 * (1 - in));
     QRect r = option.rect.adjusted(10, 0, -8, 0);
-    if (name == QStringLiteral("État")) {
-        const QColor tone(text == QStringLiteral("Rupture")      ? "#e8a9b0"
-                          : text == QStringLiteral("Disponible") ? "#b7ccb3"
-                          : text == QStringLiteral("Commandé")   ? "#9fbfe0"
-                                                                 : "#e6ce89");
-        const double beat =
-            text == QStringLiteral("Disponible")
-                ? 0
-                : 0.5 + 0.5 * std::sin(m_life.elapsed() / (text == QStringLiteral("Rupture") ? 260.0 : 520.0));
+    if (name == QString("État")) {
+        const QColor tone(text == QString("Rupture")      ? "#e8a9b0"
+                          : text == QString("Disponible") ? "#b7ccb3"
+                          : text == QString("Commandé")   ? "#9fbfe0"
+                                                          : "#e6ce89");
+        const double beat = text == QString("Disponible")
+                                ? 0
+                                : 0.5 + 0.5 * std::sin(m_life.elapsed() / (text == QString("Rupture") ? 260.0 : 520.0));
         QColor back = tone;
         back.setAlpha(int(32 + 22 * beat));
         const QRect box(r.left(), r.center().y() - 12,
@@ -157,11 +158,11 @@ void TableAnimation::paint(QPainter *p, const QStyleOptionViewItem &option, cons
         p->restore();
         return;
     }
-    if (name == QStringLiteral("Matière") || (name == QStringLiteral("Type") && column == 0)) {
-        const int typeColumn = name == QStringLiteral("Type") ? 0 : -1;
+    if (name == QString("Matière") || (name == QString("Type") && column == 0)) {
+        const int typeColumn = name == QString("Type") ? 0 : -1;
         QString type = typeColumn == 0 ? text : QString();
         for (int c = 1; c < m_table->columnCount() && type.isEmpty(); ++c)
-            if (header(c) == QStringLiteral("Type"))
+            if (header(c) == QString("Type"))
                 type = index.sibling(row, c).data().toString();
         if (type.isEmpty())
             type = text.section(' ', 0, 0);
@@ -182,7 +183,7 @@ void TableAnimation::paint(QPainter *p, const QStyleOptionViewItem &option, cons
     p->setPen(fore.isValid() ? qvariant_cast<QBrush>(fore).color() : QColor("#e4e0d7"));
     const QVariant align = index.data(Qt::TextAlignmentRole);
     const int flags = align.isValid() ? align.toInt() : int(Qt::AlignLeft | Qt::AlignVCenter);
-    if (name == QStringLiteral("Stock")) {
+    if (name == QString("Stock")) {
         double minimum = 0;
         const QLocale french(QLocale::French, QLocale::France);
         const auto value = [&](QString s) {
@@ -190,7 +191,7 @@ void TableAnimation::paint(QPainter *p, const QStyleOptionViewItem &option, cons
             return french.toDouble(s);
         };
         for (int c = 0; c < m_table->columnCount(); ++c)
-            if (header(c) == QStringLiteral("Seuil"))
+            if (header(c) == QString("Seuil"))
                 minimum = value(index.sibling(row, c).data().toString());
         const double stock = value(text), level = minimum > 0 ? std::min(1.0, stock / (2 * minimum))
                                                   : stock > 0 ? 1

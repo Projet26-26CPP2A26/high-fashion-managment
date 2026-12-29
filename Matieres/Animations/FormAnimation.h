@@ -5,17 +5,11 @@
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
-#include <functional>
 
 class FieldGlow : public QWidget {
 public:
-    FieldGlow(QWidget *field, std::function<bool()> filled);
-
-    bool filled() const
-    {
-        return m_filled();
-    }
-
+    explicit FieldGlow(QWidget *field);
+    bool filled() const;
     void refresh();
 
 protected:
@@ -25,7 +19,6 @@ protected:
 private:
     void place();
     QWidget *m_field;
-    std::function<bool()> m_filled;
     double m_focus = 0, m_focusTo = 0, m_check = 0, m_checkTo = 0;
     QTimer m_timer;
 };

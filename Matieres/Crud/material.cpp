@@ -1,5 +1,4 @@
 #include "material.h"
-#include <cmath>
 
 Material::Material() : m_id(0), m_unit("m"), m_quantity(0), m_minimum(0), m_price(0)
 {
@@ -53,16 +52,6 @@ double Material::minimum() const
 double Material::price() const
 {
     return m_price;
-}
-
-bool Material::low() const
-{
-    return m_quantity < m_minimum;
-}
-
-double Material::toOrder() const
-{
-    return low() ? std::round((2 * m_minimum - m_quantity) * 100.0) / 100.0 : 0;
 }
 
 void Material::setId(int value)

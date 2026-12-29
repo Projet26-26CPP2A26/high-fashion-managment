@@ -9,10 +9,10 @@ const char touches[4][4] = {
 const byte lignes[4] = {9, 8, 7, 6};
 const byte colonnes[4] = {5, 4, 3, 2};
 
-char derniere = 0;
-String id = "", quantite = "", reponse = "", dernierId = "";
+String id = "", quantite = "", reponse = "";
 char operation = 0;
-bool attente = false;
+char derniere = 0;
+bool attente = false, termine = false;
 unsigned long debut = 0;
 
 char lireClavier()
@@ -33,7 +33,6 @@ char lireClavier()
 void afficher(String l1, String l2)
 {
   lcd.clear();
-  lcd.setCursor(0, 0);
   lcd.print(l1.substring(0, 16));
   lcd.setCursor(0, 1);
   lcd.print(l2.substring(0, 16));
@@ -42,17 +41,22 @@ void afficher(String l1, String l2)
 void accueil()
 {
   id = "";
-  dernierId = "";
   quantite = "";
   operation = 0;
   attente = false;
+  termine = false;
   afficher("AUREA  Stock", "ID matiere ?");
+}
+
+void ecran()
+{
+  if (operation == 0) afficher("ID : " + id, "A+  B-  C=voir");
+  else afficher(String(operation == 'E' ? "Entree ID " : "Sortie ID ") + id, "Qte : " + quantite + "  #=OK");
 }
 
 void envoyer(String message)
 {
   Serial.println(message);
-  dernierId = id;
   afficher("Recherche...", "");
   attente = true;
   debut = millis();
@@ -62,47 +66,46 @@ void traiterReponse()
 {
   int a = reponse.indexOf('|'), b = reponse.lastIndexOf('|');
   if (a < 0 || a == b) return;
-  char etat = reponse.charAt(b + 1);
   afficher(reponse.substring(0, a), reponse.substring(a + 1, b));
-  byte bips = etat == '1' ? 3 : etat == '2' ? 1 : 0;
-  for (byte i = 0; i < bips; i++) {
+  char etat = reponse.charAt(b + 1);
+  int bips = etat == '1' ? 3 : etat == '2' ? 1 : 0;
+  for (int i = 0; i < bips; i++) {
     tone(PIN_BUZZER, etat == '2' ? 300 : 1000, 200);
     delay(350);
   }
-  if (reponse.startsWith("ID introuvable")) dernierId = "";
-  id = "";
+  if (reponse.startsWith("ID introuvable")) id = "";
   quantite = "";
   operation = 0;
   attente = false;
+  termine = true;
 }
 
 void traiterTouche(char t)
 {
   if (t == 'D') { accueil(); return; }
   if (attente) return;
-  if (t == '*') {
-    if (operation != 0 && quantite.length() == 0) operation = 0;
-    else if (operation != 0) quantite.remove(quantite.length() - 1);
-    else if (id.length() > 0) id.remove(id.length() - 1);
-    if (operation == 0 && id.length() == 0) { accueil(); return; }
-  }
-  else if (t >= '0' && t <= '9') {
+  bool fini = termine;
+  termine = false;
+
+  if (t >= '0' && t <= '9') {
+    if (fini) id = "";
     if (operation == 0 && id.length() < 6) id += t;
-    else if (operation != 0 && quantite.length() < 5) quantite += t;
+    if (operation != 0 && quantite.length() < 5) quantite += t;
   }
-  else {
-    if (operation == 0 && id.length() == 0) id = dernierId;
-    if (id.length() == 0) { afficher("Tapez d'abord", "l'ID matiere"); return; }
-    if (t == 'A' || t == 'B') {
-      operation = t == 'A' ? 'E' : 'S';
-      quantite = "";
-    }
-    else if (t == 'C' || operation == 0) { envoyer("C" + id); return; }
-    else if (quantite.length() == 0) { afficher("Quantite ?", "puis #"); return; }
-    else { envoyer(String(operation) + id + ":" + quantite); return; }
+  else if (t == '*') {
+    if (quantite.length() > 0) quantite.remove(quantite.length() - 1);
+    else if (operation != 0) operation = 0;
+    else if (id.length() > 0) id.remove(id.length() - 1);
+    if (id.length() == 0) { accueil(); return; }
   }
-  if (operation == 0) afficher("ID : " + id, "A+  B-  C=voir");
-  else afficher(String(operation == 'E' ? "Entree ID " : "Sortie ID ") + id, "Qte : " + quantite + "  #=OK");
+  else if (id.length() == 0) { afficher("Tapez d'abord", "l'ID matiere"); return; }
+  else if (t == 'A') { operation = 'E'; quantite = ""; }
+  else if (t == 'B') { operation = 'S'; quantite = ""; }
+  else if (t == 'C' || operation == 0) { envoyer("C" + id); return; }
+  else if (quantite.length() == 0) { afficher("Quantite ?", "puis #"); return; }
+  else { envoyer(String(operation) + id + ":" + quantite); return; }
+
+  ecran();
 }
 
 void setup()
@@ -126,12 +129,10 @@ void loop()
 
   while (Serial.available()) {
     char c = Serial.read();
-    if (c == '\n') {
-      traiterReponse();
-      reponse = "";
-    }
+    if (c == '\n') { traiterReponse(); reponse = ""; }
     else if (c != '\r' && reponse.length() < 60) reponse += c;
   }
+
   if (attente && millis() - debut > 5000) {
     accueil();
     afficher("AUREA ferme ?", "Pas de reponse");

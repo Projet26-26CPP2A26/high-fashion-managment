@@ -4,17 +4,17 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QRandomGenerator>
+#include <cmath>
+#include <algorithm>
 
-namespace {
-const int Margin = 16;
-const double Sew = 1500, Scan = 900, Result_ = 1600;
-}
+static const int Margin = 16;
+static const double Sew = 1500, Scan = 900, Result_ = 1600;
 
 QrAnimation::QrAnimation(QWidget *parent) : QWidget(parent)
 {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setCursor(Qt::PointingHandCursor);
-    setToolTip(QStringLiteral("Cliquer pour rejouer l'animation"));
+    setToolTip(QString("Cliquer pour rejouer l'animation"));
     if (parent) {
         parent->installEventFilter(this);
         setGeometry(parent->rect());

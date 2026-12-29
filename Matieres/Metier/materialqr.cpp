@@ -7,12 +7,27 @@
 #include "sound.h"
 #include "ui_materialspage.h"
 #include "materialui.h"
-#include <QDateTime>
+#include <QBuffer>
+#include <QDesktopServices>
 #include <QFileDialog>
 #include <QImageReader>
 #include <QInputDialog>
 #include <QPixmap>
+#include <QUrl>
 #include <algorithm>
+
+void MaterialsPage::connectQr()
+{
+    connect(ui->lotCombo, &QComboBox::currentIndexChanged, this, &MaterialsPage::updateLot);
+    connect(ui->refreshQrButton, &QPushButton::clicked, this, &MaterialsPage::updateLot);
+    connect(ui->openPhonePageButton, &QPushButton::clicked, this, &MaterialsPage::openPhonePage);
+    connect(ui->findLotButton, &QPushButton::clicked, this, [this] { scanCode(ui->scanEdit->text()); });
+    connect(ui->scanEdit, &QLineEdit::returnPressed, this, [this] { scanCode(ui->scanEdit->text()); });
+    connect(ui->scanImageButton, &QPushButton::clicked, this, &MaterialsPage::scanImage);
+    connect(ui->consumeButton, &QPushButton::clicked, this, &MaterialsPage::consume);
+    connect(ui->saveQrButton, &QPushButton::clicked, this, &MaterialsPage::saveQr);
+    connect(ui->printLabelButton, &QPushButton::clicked, this, &MaterialsPage::printLabel);
+}
 
 void MaterialsPage::selectQrLot(int id)
 {
@@ -35,8 +50,8 @@ void MaterialsPage::updateLot()
     if (!enabled) {
         qrAnimation->clear();
         ui->qrImage->setPixmap(QPixmap());
-        ui->qrImage->setText(QStringLiteral("Ajoutez une matière pour créer une étiquette QR."));
-        ui->lotDetailsLabel->setText(QStringLiteral("Aucun lot enregistré."));
+        ui->qrImage->setText(QString("Ajoutez une matière pour créer une étiquette QR."));
+        ui->lotDetailsLabel->setText(QString("Aucun lot enregistré."));
         ui->qrPayload->clear();
         return;
     }
@@ -46,50 +61,93 @@ void MaterialsPage::updateLot()
     ui->qrImage->setPixmap(QPixmap());
     ui->qrImage->clear();
     qrAnimation->setCode(QrService::generate(code, 1));
-    ui->qrPayload->setText(QStringLiteral("Fiche datée · Lot %1 · %2")
-                               .arg(m.lot(), Horloge::maintenant().toString("dd/MM/yyyy HH:mm")));
+    ui->qrPayload->setText(
+        QString("Fiche datée · Lot %1 · %2").arg(m.lot(), Horloge::maintenant().toString("dd/MM/yyyy HH:mm")));
     ui->qrPayload->setToolTip(code);
-    ui->qrTitle->setText(QStringLiteral("Lot ") + m.lot());
+    ui->qrTitle->setText(QString("Lot ") + m.lot());
     ui->openPhonePageButton->setEnabled(!currentQrText.isEmpty());
-    ui->phoneHelpLabel->setText(QStringLiteral("Scannez avec l’appareil photo du téléphone : la fiche du lot "
-                                               "s’affiche. Stock daté : recréez le QR après modification."));
+    ui->phoneHelpLabel->setText(QString("Scannez avec l’appareil photo du téléphone : la fiche du lot "
+                                        "s’affiche. Stock daté : recréez le QR après modification."));
     ui->lotDetailsLabel->setText(
-        QStringLiteral("%1\n%2 · %3\nFournisseur : %4\nStock : %5 %6 · Seuil : %7 %6\nPrix unitaire : %8")
+        QString("%1\n%2 · %3\nFournisseur : %4\nStock : %5 %6 · Seuil : %7 %6\nPrix unitaire : %8")
             .arg(m.name(), m.type(), m.color(), m.supplier(), StockReports::quantity(m.quantity()), m.unit(),
                  StockReports::quantity(m.minimum()), StockReports::money(m.price())));
-    ui->consumeQuantity->setDecimals((m.unit() == QStringLiteral("pièce") || m.unit() == QStringLiteral("bobine")) ? 0
-                                                                                                                   : 2);
+    ui->consumeQuantity->setDecimals((m.unit() == QString("pièce") || m.unit() == QString("bobine")) ? 0 : 2);
     ui->consumeQuantity->setSuffix(" " + m.unit());
     ui->consumeButton->setEnabled(m.quantity() > 0);
     ui->consumeQuantity->setMaximum(m.quantity());
     ui->consumeQuantity->setValue(std::min(1.0, m.quantity()));
 }
 
-void MaterialsPage::scanCode(const QString &code)
+void MaterialsPage::openPhonePage()
 {
-    const QString lot = QrService::lotFromCode(code);
-    if (lot.isEmpty()) {
-        failure(QStringLiteral("Code invalide. Utilisez un QR AUREA ou l’identifiant d’un lot."));
+    if (!currentQrText.isEmpty())
+        QDesktopServices::openUrl(QUrl(currentQrText));
+}
+
+void MaterialsPage::saveQr()
+{
+    const Material m = repo.findMaterial(ui->lotCombo->currentData().toInt());
+    if (!m.id() || currentQr.isNull())
+        return;
+    QString path =
+        QFileDialog::getSaveFileName(this, QString("Enregistrer le QR code"),
+                                     QString("AUREA-QR-") + m.lot() + QString(".png"), QString("Image PNG (*.png)"));
+    if (path.isEmpty())
+        return;
+    if (!path.endsWith(QString(".png"), Qt::CaseInsensitive))
+        path += QString(".png");
+    if (!currentQr.save(path, "PNG")) {
+        failure(QString("Impossible d’enregistrer cette image."));
         return;
     }
-    const Material m = repo.findLot(lot);
-    if (!m.id()) {
-        qrAnimation->refuse();
-        Sound::play("refus");
-        failure(QStringLiteral("Le lot %1 est introuvable dans cette base.").arg(lot));
+    notify(QString("Étiquette QR enregistrée : ") + path);
+}
+
+void MaterialsPage::printLabel()
+{
+    const Material m = repo.findMaterial(ui->lotCombo->currentData().toInt());
+    if (!m.id())
+        return;
+    const QString path = pdfPath(QString("AUREA-etiquette-") + m.lot() + QString(".pdf"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!StockReports::labelPdf(path, m, currentQr, &error)) {
+        failure(error);
         return;
     }
-    selectQrLot(m.id());
-    showPage(3);
-    qrAnimation->succeed(m.lot());
-    Sound::play("valide");
-    notify(QStringLiteral("Lot identifié : %1 · %2").arg(m.lot(), m.supplier()));
+    notify(QString("Étiquette du lot exportée : ") + path);
+}
+
+bool StockReports::labelPdf(const QString &path, const Material &m, const QImage &qr, QString *error)
+{
+    if (qr.isNull()) {
+        if (error)
+            *error = QString("QR code indisponible.");
+        return false;
+    }
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    qr.save(&buffer, "PNG");
+    QString body =
+        QString("<p><img width='260' height='260' src='data:image/png;base64,%1'></p><p><b>Lot :</b> "
+                "%2<br><b>Matière :</b> %3<br><b>Type / couleur :</b> %4 / %5<br><b>Fournisseur :</b> %6</p><p "
+                "class='muted'>Téléphone : ouvrez le lien avec la caméra. La fiche apparaît directement, sans "
+                "compte (internet requis). Stock daté : recréez l’étiquette après modification.</p>")
+            .arg(QString::fromLatin1(png.toBase64()), m.lot().toHtmlEscaped(), m.name().toHtmlEscaped(),
+                 m.type().toHtmlEscaped(), m.color().toHtmlEscaped(), m.supplier().toHtmlEscaped());
+    return writePdf(
+        path,
+        shell(QString("Étiquette de traçabilité"), QString("Un code pour retrouver l’origine de chaque lot."), body),
+        error);
 }
 
 void MaterialsPage::scanImage()
 {
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Lire un QR code depuis une image"), {},
-                                                      QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp *.webp)"));
+    const QString path = QFileDialog::getOpenFileName(this, QString("Lire un QR code depuis une image"), {},
+                                                      QString("Images (*.png *.jpg *.jpeg *.bmp *.webp)"));
     if (path.isEmpty())
         return;
     QImageReader reader(path);
@@ -108,19 +166,40 @@ void MaterialsPage::scanImage()
         if (!QrService::lotFromCode(code).isEmpty())
             matching.append(code);
     if (matching.isEmpty()) {
-        failure(QStringLiteral("Ce QR code ne contient pas un lot AUREA."));
+        failure(QString("Ce QR code ne contient pas un lot AUREA."));
         return;
     }
     QString choice = matching.first();
     if (matching.size() > 1) {
         bool ok = false;
-        choice = QInputDialog::getItem(this, QStringLiteral("Plusieurs lots détectés"),
-                                       QStringLiteral("Choisissez le code à lire"), matching, 0, false, &ok);
+        choice = QInputDialog::getItem(this, QString("Plusieurs lots détectés"), QString("Choisissez le code à lire"),
+                                       matching, 0, false, &ok);
         if (!ok)
             return;
     }
     ui->scanEdit->setText(choice);
     scanCode(choice);
+}
+
+void MaterialsPage::scanCode(const QString &code)
+{
+    const QString lot = QrService::lotFromCode(code);
+    if (lot.isEmpty()) {
+        failure(QString("Code invalide. Utilisez un QR AUREA ou l’identifiant d’un lot."));
+        return;
+    }
+    const Material m = repo.findLot(lot);
+    if (!m.id()) {
+        qrAnimation->refuse();
+        Sound::play("refus");
+        failure(QString("Le lot %1 est introuvable dans cette base.").arg(lot));
+        return;
+    }
+    selectQrLot(m.id());
+    showPage(3);
+    qrAnimation->succeed(m.lot());
+    Sound::play("valide");
+    notify(QString("Lot identifié : %1 · %2").arg(m.lot(), m.supplier()));
 }
 
 void MaterialsPage::consume()
@@ -130,12 +209,12 @@ void MaterialsPage::consume()
         return;
     const double amount = ui->consumeQuantity->value();
     if (amount <= 0) {
-        failure(QStringLiteral("Indiquez une quantité positive."));
+        failure(QString("Indiquez une quantité positive."));
         return;
     }
     if (!DialogSkin::ask(
-            this, QStringLiteral("Confirmer la consommation"),
-            QStringLiteral("Déduire %1 %2 du lot %3 ?\nStock après consommation : %4 %2.")
+            this, QString("Confirmer la consommation"),
+            QString("Déduire %1 %2 du lot %3 ?\nStock après consommation : %4 %2.")
                 .arg(StockReports::quantity(amount), m.unit(), m.lot(), StockReports::quantity(m.quantity() - amount))))
         return;
     if (!repo.changeQuantity(m.id(), -amount)) {
@@ -146,40 +225,5 @@ void MaterialsPage::consume()
     selectQrLot(m.id());
     qrAnimation->succeed("-" + StockReports::quantity(amount) + " " + m.unit());
     Sound::play("valide");
-    notify(QStringLiteral("Consommation enregistrée. Stock du lot mis à jour."));
-}
-
-void MaterialsPage::saveQr()
-{
-    const Material m = repo.findMaterial(ui->lotCombo->currentData().toInt());
-    if (!m.id() || currentQr.isNull())
-        return;
-    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Enregistrer le QR code"),
-                                                QStringLiteral("AUREA-QR-") + m.lot() + QStringLiteral(".png"),
-                                                QStringLiteral("Image PNG (*.png)"));
-    if (path.isEmpty())
-        return;
-    if (!path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive))
-        path += QStringLiteral(".png");
-    if (!currentQr.save(path, "PNG")) {
-        failure(QStringLiteral("Impossible d’enregistrer cette image."));
-        return;
-    }
-    notify(QStringLiteral("Étiquette QR enregistrée : ") + path);
-}
-
-void MaterialsPage::printLabel()
-{
-    const Material m = repo.findMaterial(ui->lotCombo->currentData().toInt());
-    if (!m.id())
-        return;
-    const QString path = pdfPath(QStringLiteral("AUREA-etiquette-") + m.lot() + QStringLiteral(".pdf"));
-    if (path.isEmpty())
-        return;
-    QString error;
-    if (!StockReports::labelPdf(path, m, currentQr, &error)) {
-        failure(error);
-        return;
-    }
-    notify(QStringLiteral("Étiquette du lot exportée : ") + path);
+    notify(QString("Consommation enregistrée. Stock du lot mis à jour."));
 }

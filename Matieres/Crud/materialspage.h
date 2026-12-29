@@ -5,7 +5,6 @@
 #include <QHash>
 #include <QImage>
 #include <QSet>
-#include <functional>
 
 namespace Ui {
 class MaterialsPage;
@@ -30,59 +29,88 @@ public:
     QString help() const override;
     void setActive(bool active) override;
 
+private slots:
+    void updateInventory();
+    void editSelected();
+    void materialSelected();
+    void openSelectedQr();
+    void save();
+    void saveShortcut();
+    void removeSelected();
+    void goToSearch();
+    void previewForm();
+
+    void alertSelected();
+    void showOrderStep();
+    void purchaseOrder();
+    void orderAll();
+
+    void updateLot();
+    void openPhonePage();
+    void scanImage();
+    void consume();
+    void saveQr();
+    void printLabel();
+
+    void exportInventory();
+    void exportStats();
+    void updateStats();
+    void showMetrics();
+
+    void connectArduino();
+    void readArduino();
+    void arduinoError(QSerialPort::SerialPortError error);
+    void arduinoUnplugged();
+    void simulatorConnected();
+    void simulatorDisconnected();
+    void answerBorne(const QString &message);
+
 private:
+    void buildTables();
+    void buildArduino();
+    void buildAnimations();
+    void buildForm();
+    void connectInventory();
+    void connectOrders();
+    void connectQr();
+    void connectShortcuts();
+
+    void refresh();
+    void refreshAlerts();
+    void showPage(int index);
+    void enterPage(int index);
+    void edit(int id = 0);
+    void changeStock(int id, bool receiptOnly = false);
+    void selectQrLot(int id);
+    void scanCode(const QString &code);
+    void orderReady(const QString &path, const QString &text);
+    void showAlert(const QVector<Material> &list);
+    void setArduinoState(bool on, const QString &text);
+    void notify(const QString &message);
+    void failure(const QString &message);
+    int selectedId(QTableWidget *table) const;
+    QVector<Material> filteredMaterials() const;
+    QString pdfPath(const QString &suggestion);
+    QByteArray lcdLine(const QString &text) const;
+    QByteArray arduinoAnswer(const QString &message);
+    static void count(QLabel *label, double value, bool money);
+
     Ui::MaterialsPage *ui;
     MaterialRepository repo;
     QVector<Material> materials;
     QSet<int> lowIds;
-    int editingId = 0, editingVersion = 0;
+    QHash<int, double> ordered;
     QImage currentQr;
     QString currentQrText;
-    void refresh();
-    void showMetrics();
-    void updateInventory();
-    void updateStats();
-    void updateLot();
-    void selectQrLot(int id);
-    int selectedId(QTableWidget *table) const;
-    QVector<Material> filteredMaterials() const;
-    void edit(int id = 0);
-    void save();
-    void removeSelected();
-    void changeStock(int id, bool receiptOnly = false);
-    void purchaseOrder();
+    int editingId = 0, editingVersion = 0;
+
     Arduino A;
     QByteArray arduinoData;
     QTimer *arduinoTimer;
     BornePage *borne;
+
     QrAnimation *qrAnimation;
     ChartAnimation *chart;
     FormAnimation *form;
     OrderAnimation *orderGuide;
-    QHash<int, double> ordered;
-    void showOrderStep();
-    void orderReady(const QString &path, const QString &text);
-    void connectActions();
-    void connectBoard();
-    void showPage(int index);
-    static void count(QLabel *label, double value, const std::function<QString(double)> &format);
-    void buildForm();
-    void enterPage(int index);
-    void previewForm();
-    void setArduinoState(bool on, const QString &text);
-    void connectArduino();
-    void readArduino();
-    QByteArray arduinoAnswer(const QString &message);
-    void orderAll();
-    void showAlert(const QVector<Material> &list);
-    void scanCode(const QString &code);
-    void scanImage();
-    void consume();
-    void exportInventory();
-    void exportStats();
-    void saveQr();
-    void printLabel();
-    QString pdfPath(const QString &suggestion);
-    void notify(const QString &message);
-    void failure(const QString &message);
 };

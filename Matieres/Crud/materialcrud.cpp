@@ -70,7 +70,7 @@ void MaterialsPage::updateInventory()
                                   StockUi::state(m)};
         for (int c = 0; c < vals.size(); ++c)
             ui->materialsTable->setItem(r, c, StockUi::cell(vals[c], m.id()));
-        ui->materialsTable->item(r, 0)->setToolTip(QStringLiteral("ID %1 · %2").arg(m.id()).arg(m.name()));
+        ui->materialsTable->item(r, 0)->setToolTip(QString("ID %1 · %2").arg(m.id()).arg(m.name()));
         QFont font = ui->materialsTable->item(r, 0)->font();
         font.setWeight(QFont::DemiBold);
         ui->materialsTable->item(r, 0)->setFont(font);
@@ -86,13 +86,12 @@ void MaterialsPage::updateInventory()
         ui->materialsTable->selectRow(selected);
     for (auto *b : {ui->editButton, ui->deleteButton, ui->stockButton, ui->openQrButton})
         b->setEnabled(selected >= 0);
-    ui->resultCountLabel->setText(
-        QStringLiteral("%1 matière(s) affichée(s) sur %2").arg(rows.size()).arg(materials.size()));
+    ui->resultCountLabel->setText(QString("%1 matière(s) affichée(s) sur %2").arg(rows.size()).arg(materials.size()));
     if (rows.isEmpty())
-        ui->selectionLabel->setText(materials.isEmpty() ? QStringLiteral("Commencez avec « Nouvelle matière ».")
-                                                        : QStringLiteral("Aucun résultat pour ces filtres."));
+        ui->selectionLabel->setText(materials.isEmpty() ? QString("Commencez avec « Nouvelle matière ».")
+                                                        : QString("Aucun résultat pour ces filtres."));
     else if (selected < 0)
-        ui->selectionLabel->setText(QStringLiteral("Sélectionnez une matière pour agir."));
+        ui->selectionLabel->setText(QString("Sélectionnez une matière pour agir."));
 }
 
 void MaterialsPage::edit(int id)
@@ -101,15 +100,15 @@ void MaterialsPage::edit(int id)
     if (id) {
         m = repo.findMaterial(id);
         if (!m.id()) {
-            failure(QStringLiteral("Matière introuvable."));
+            failure(QString("Matière introuvable."));
             return;
         }
     }
     editingId = id;
     editingVersion = m.version();
-    ui->idEdit->setText(id ? QString::number(id) : QStringLiteral("Attribué à l’enregistrement"));
+    ui->idEdit->setText(id ? QString::number(id) : QString("Attribué à l’enregistrement"));
     ui->nameEdit->setText(m.name());
-    ui->typeEdit->setCurrentText(id ? m.type() : QStringLiteral("Tissu"));
+    ui->typeEdit->setCurrentText(id ? m.type() : QString("Tissu"));
     ui->colorEdit->setText(m.color());
     ui->supplierEdit->setText(m.supplier());
     ui->lotEdit->setText(m.lot());
@@ -119,9 +118,8 @@ void MaterialsPage::edit(int id)
     ui->unitEdit->setCurrentText(m.unit());
     ui->unitEdit->setEnabled(!id);
     ui->validationLabel->clear();
-    ui->formTitle->setText(id ? QStringLiteral("Modifier — ") + m.name() : QStringLiteral("Nouvelle matière"));
-    ui->saveButton->setText(id ? QStringLiteral("Enregistrer les modifications")
-                               : QStringLiteral("Enregistrer la matière"));
+    ui->formTitle->setText(id ? QString("Modifier — ") + m.name() : QString("Nouvelle matière"));
+    ui->saveButton->setText(id ? QString("Enregistrer les modifications") : QString("Enregistrer la matière"));
     showPage(1);
     ui->nameEdit->setFocus();
 }
@@ -154,7 +152,7 @@ void MaterialsPage::save()
             ui->materialsTable->selectRow(r);
             break;
         }
-    notify(QStringLiteral("%1 a été enregistrée.").arg(m.name()));
+    notify(QString("%1 a été enregistrée.").arg(m.name()));
 }
 
 void MaterialsPage::removeSelected()
@@ -162,16 +160,16 @@ void MaterialsPage::removeSelected()
     const Material m = repo.findMaterial(selectedId(ui->materialsTable));
     if (!m.id())
         return;
-    if (!DialogSkin::ask(this, QStringLiteral("Supprimer une matière"),
-                         QStringLiteral("Supprimer « %1 » et son lot %2 ?\nLe QR code ne retrouvera plus ce lot.")
-                             .arg(m.name(), m.lot())))
+    if (!DialogSkin::ask(
+            this, QString("Supprimer une matière"),
+            QString("Supprimer « %1 » et son lot %2 ?\nLe QR code ne retrouvera plus ce lot.").arg(m.name(), m.lot())))
         return;
     if (!repo.deleteMaterial(m.id())) {
         failure(repo.error());
         return;
     }
     refresh();
-    notify(QStringLiteral("Matière supprimée."));
+    notify(QString("Matière supprimée."));
 }
 
 void MaterialsPage::changeStock(int id, bool receiptOnly)
@@ -180,27 +178,26 @@ void MaterialsPage::changeStock(int id, bool receiptOnly)
     if (!m.id())
         return;
     QDialog dialog(this);
-    dialog.setWindowTitle(receiptOnly ? QStringLiteral("Réception de matières")
-                                      : QStringLiteral("Entrée / sortie de stock"));
+    dialog.setWindowTitle(receiptOnly ? QString("Réception de matières") : QString("Entrée / sortie de stock"));
     dialog.setMinimumWidth(480);
     QFormLayout form(&dialog);
-    QLabel info(m.name() + QStringLiteral(" · lot ") + m.lot() + QStringLiteral("\nStock : ") +
-                StockReports::quantity(m.quantity()) + " " + m.unit());
+    QLabel info(m.name() + QString(" · lot ") + m.lot() + QString("\nStock : ") + StockReports::quantity(m.quantity()) +
+                " " + m.unit());
     info.setWordWrap(true);
     form.addRow(&info);
     QComboBox kind;
-    kind.addItems({QStringLiteral("Entrée / réception"), QStringLiteral("Sortie / consommation")});
+    kind.addItems({QString("Entrée / réception"), QString("Sortie / consommation")});
     if (!receiptOnly)
-        form.addRow(QStringLiteral("Opération"), &kind);
+        form.addRow(QString("Opération"), &kind);
     QDoubleSpinBox amount;
     amount.setRange(0, 9999999.99);
-    amount.setDecimals((m.unit() == QStringLiteral("pièce") || m.unit() == QStringLiteral("bobine")) ? 0 : 2);
+    amount.setDecimals((m.unit() == QString("pièce") || m.unit() == QString("bobine")) ? 0 : 2);
     amount.setValue(receiptOnly ? ordered.value(m.id(), m.low() ? m.toOrder() : 1) : 1);
     amount.setSuffix(" " + m.unit());
-    form.addRow(QStringLiteral("Quantité"), &amount);
+    form.addRow(QString("Quantité"), &amount);
     QDialogButtonBox actions(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    actions.button(QDialogButtonBox::Ok)->setText(QStringLiteral("Enregistrer"));
-    actions.button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Annuler"));
+    actions.button(QDialogButtonBox::Ok)->setText(QString("Enregistrer"));
+    actions.button(QDialogButtonBox::Cancel)->setText(QString("Annuler"));
     actions.button(QDialogButtonBox::Ok)->setProperty("primary", true);
     form.addRow(&actions);
     connect(&actions, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -215,6 +212,5 @@ void MaterialsPage::changeStock(int id, bool receiptOnly)
         ordered.remove(id);
     refresh();
     const Material now = repo.findMaterial(id);
-    notify(
-        QStringLiteral("%1 : nouveau stock %2 %3").arg(now.name(), StockReports::quantity(now.quantity()), now.unit()));
+    notify(QString("%1 : nouveau stock %2 %3").arg(now.name(), StockReports::quantity(now.quantity()), now.unit()));
 }
