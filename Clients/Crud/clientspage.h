@@ -18,6 +18,7 @@ public:
     void search(const QString &text) override;
     QString searchHint() const override;
     QString help() const override;
+    void refreshData() override;
     void setActive(bool active) override;
 
     static QString fr(const QString &iso);

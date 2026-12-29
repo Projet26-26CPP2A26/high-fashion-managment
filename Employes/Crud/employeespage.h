@@ -1,5 +1,6 @@
 #pragma once
 #include "modulepage.h"
+#include <functional>
 
 class ActivityBoard;
 class ActivityStore;
@@ -16,6 +17,8 @@ public:
 
     explicit EmployeesPage(ActivityStore &store, bool demo = false, QWidget *parent = nullptr);
     bool ready() const;
+    void buildAssistant(QWidget *host, const std::function<void()> &refreshed);
+    void refreshData() override;
     void openSection(int index) override;
     void search(const QString &text) override;
     QString searchHint() const override;
@@ -24,7 +27,6 @@ public:
 private:
     void buildAttendance();
     void buildSimulator(bool demo);
-    void buildAssistant();
     void watchCounters();
 
     ActivityStore &m_store;

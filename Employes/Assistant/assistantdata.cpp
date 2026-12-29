@@ -158,6 +158,7 @@ QString AdminAssistant::context()
     }
     out << QStringLiteral("Passages du jour par type : ") + (counts.isEmpty() ? "aucun" : counts.join(", "));
 
+    out << AtelierAssistant::data();
     snapshot = out.join('\n');
     snapshotAt = now;
     return snapshot;
@@ -257,6 +258,7 @@ QVector<QStringList> AdminAssistant::issues()
                 QStringLiteral("Quelles sont les heures de %1 aujourd'hui ?").arg(who)});
         }
     }
+    out += AtelierAssistant::issues();
     return out;
 }
 

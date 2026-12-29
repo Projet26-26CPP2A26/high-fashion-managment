@@ -165,6 +165,13 @@ QString ClientsPage::help() const
            "Fidélité : le score suit les commandes. À partir de 100 points, le client devient VIP.";
 }
 
+void ClientsPage::refreshData()
+{
+    if (current() != 1) {
+        showPage(current());
+    }
+}
+
 void ClientsPage::setActive(bool active)
 {
     if (active) {

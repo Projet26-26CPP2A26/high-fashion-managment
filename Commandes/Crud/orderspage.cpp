@@ -98,6 +98,11 @@ QString OrdersPage::help() const
                           "de livraison dépend de la charge. « Créer la commande » l'enregistre et déduit les matières du stock.");
 }
 
+void OrdersPage::refreshData()
+{
+    refreshAll();
+}
+
 void OrdersPage::setActive(bool active)
 {
     if (active) {

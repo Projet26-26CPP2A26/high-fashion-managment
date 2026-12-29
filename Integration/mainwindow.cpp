@@ -87,6 +87,12 @@ MainWindow::MainWindow(ActivityStore &store, bool demo, QWidget *parent)
     clock->start(20000);
     updateDate();
     openModule(0);
+    m_employees->buildAssistant(column, [this] {
+        m_employees->refreshData();
+        if (m_current > 0) {
+            m_modules[m_current].page->refreshData();
+        }
+    });
     LivingLogo::attach(findChild<QLabel *>("logo"));
 }
 
@@ -143,7 +149,7 @@ QFrame *MainWindow::buildTitleBar()
     bar->setObjectName("topbar");
     bar->setFixedHeight(76);
     auto *row = new QHBoxLayout(bar);
-    row->setContentsMargins(26, 0, 26, 0);
+    row->setContentsMargins(26, 0, 100, 0);
     row->setSpacing(18);
     auto *titles = new QVBoxLayout;
     titles->setSpacing(2);

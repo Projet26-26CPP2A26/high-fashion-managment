@@ -1,4 +1,5 @@
 #pragma once
+#include "atelierassistant.h"
 #include <QDateTime>
 #include <QHash>
 #include <QJsonArray>
@@ -95,6 +96,7 @@ private:
     QVector<std::function<bool(QString &)>> batchRun;
     bool collecting = false;
     QHash<int, int> pendingLoad;
+    AtelierAssistant atelier;
     QByteArray pending, raw;
     QString target, snapshot;
     QDateTime snapshotAt, pausedUntil;

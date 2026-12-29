@@ -76,7 +76,7 @@ void AdminAssistant::ask(const QString &raw)
         history.removeFirst();
     }
     const QString chosen = qEnvironmentVariable("AUREA_AI_MODEL");
-    QJsonObject config{{"maxOutputTokens", 800}, {"temperature", 0.2}};
+    QJsonObject config{{"maxOutputTokens", 1500}, {"temperature", 0.2}};
     if (chosen.isEmpty()) {
         config.insert("thinkingConfig", QJsonObject{{"thinkingLevel", "minimal"}});
     }

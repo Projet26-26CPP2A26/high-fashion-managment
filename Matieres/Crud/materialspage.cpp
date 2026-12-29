@@ -194,6 +194,11 @@ QString MaterialsPage::help() const
            "Ctrl+N : nouvelle matière. Ctrl+F : rechercher. Ctrl+S : enregistrer.";
 }
 
+void MaterialsPage::refreshData()
+{
+    refresh();
+}
+
 void MaterialsPage::setActive(bool active)
 {
     if (active) {

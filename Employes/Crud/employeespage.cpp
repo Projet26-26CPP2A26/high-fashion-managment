@@ -68,7 +68,6 @@ EmployeesPage::EmployeesPage(ActivityStore &store, bool demo, QWidget *parent)
             return m_link->assignTask(id, title, minutes);
         };
         connect(m_link, &CompanyLink::changed, m_module, &EmployeeModule::refresh);
-        buildAssistant();
     }
     MorphOverlay::breathe();
     auto *tabs = m_module->findChild<QTabWidget *>("employeeTabs");
@@ -125,9 +124,12 @@ void EmployeesPage::buildSimulator(bool demo)
     });
 }
 
-void EmployeesPage::buildAssistant()
+void EmployeesPage::buildAssistant(QWidget *host, const std::function<void()> &refreshed)
 {
-    auto *assistant = new AdminAssistant(m_store, m_module->repository(), this);
+    if (!m_module->ready()) {
+        return;
+    }
+    auto *assistant = new AdminAssistant(m_store, m_module->repository(), host);
     assistant->assignTask = m_board->assignHandler;
     assistant->reviewTask = [this](const WorkTask &task, bool accept, int rating, const QString &feedback) {
         return m_board->review(task, accept, rating, feedback);
@@ -135,9 +137,7 @@ void EmployeesPage::buildAssistant()
     assistant->sessionsToday = [this] {
         return m_board->sessionsToday();
     };
-    assistant->refreshed = [this] {
-        m_module->refresh();
-    };
+    assistant->refreshed = refreshed;
 }
 
 void EmployeesPage::watchCounters()
@@ -157,6 +157,11 @@ void EmployeesPage::watchCounters()
         emit sectionCounted(Badges, m_refusals);
         emit sectionCounted(Reviews, int(m_board->reviews().size()));
     });
+}
+
+void EmployeesPage::refreshData()
+{
+    m_module->refresh();
 }
 
 bool EmployeesPage::ready() const

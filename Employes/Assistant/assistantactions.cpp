@@ -150,6 +150,9 @@ QString AdminAssistant::propose(const QJsonObject &action)
 {
     const QString name = action.value("name").toString();
     const QJsonObject args = action.value("args").toObject();
+    if (AtelierAssistant::handles(name)) {
+        return atelier.propose(name, args);
+    }
     const QString wanted = args.value("employe").toString().trimmed();
     Employee who;
     QString problem;

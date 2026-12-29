@@ -133,6 +133,9 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     , net(new QNetworkAccessManager(this))
     , dots(new QTimer(this))
     , reveal(new QTimer(this))
+    , atelier([this](const QString &summary, const QString &title, const AtelierAssistant::Run &run) {
+        card(summary, title, run);
+    })
 {
     launcher = new QPushButton(host);
     launcher->setFixedSize(56, 56);
@@ -187,8 +190,7 @@ AdminAssistant::AdminAssistant(ActivityStore &store, EmployeeRepository &people,
     titles->setSpacing(0);
     auto *title = new QLabel(QStringLiteral("Assistant AUREA"));
     title->setObjectName("assistantTitle");
-    auto *note = new QLabel(QStringLiteral("<span style='color:#7fc08a'>●</span>&nbsp; En ligne · base de données "
-                                           "liée · lecture seule"));
+    auto *note = new QLabel(QStringLiteral("<span style='color:#7fc08a'>●</span>&nbsp; En ligne · actions à confirmer"));
     note->setObjectName("assistantNote");
     titles->addWidget(title);
     titles->addWidget(note);
@@ -328,10 +330,11 @@ bool AdminAssistant::eventFilter(QObject *watched, QEvent *event)
 void AdminAssistant::place()
 {
     const int margin = 26;
-    launcher->move(host->width() - launcher->width() - margin, host->height() - launcher->height() - margin);
+    launcher->move(host->width() - launcher->width() - margin, 72);
+    const int top = launcher->geometry().bottom() + 16;
     const int w = std::min(430, host->width() - 2 * margin);
-    const int h = std::min(660, host->height() - launcher->height() - 2 * margin - 14);
-    panel->setGeometry(host->width() - w - margin, launcher->y() - std::max(h, 260) - 14, w, std::max(h, 260));
+    const int h = std::max(260, std::min(660, host->height() - top - 18));
+    panel->setGeometry(host->width() - w - margin, top, w, h);
     for (QLabel *label : panel->findChildren<QLabel *>()) {
         if (label->property("bubble").isValid()) {
             label->setMaximumWidth(w - 80);
@@ -379,7 +382,7 @@ void AdminAssistant::toggle()
     auto *slide = new QPropertyAnimation(panel, "pos");
     slide->setDuration(opening ? Motion::Slow : Motion::Base);
     slide->setEasingCurve(opening ? QEasingCurve::OutBack : QEasingCurve::InCubic);
-    const QPoint rest = panel->pos(), low = rest + QPoint(0, 28);
+    const QPoint rest = panel->pos(), low = rest - QPoint(0, 28);
     slide->setStartValue(opening ? low : rest);
     slide->setEndValue(opening ? rest : low);
     group->addAnimation(opacity);
@@ -510,6 +513,7 @@ void AdminAssistant::alert(const QString &text, const QString &action)
     if (!action.isEmpty()) {
         auto *chip = new QPushButton(QStringLiteral("➜ ") + action);
         chip->setProperty("chip", true);
+        chip->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         chip->setCursor(Qt::PointingHandCursor);
         box->addWidget(chip);
         connect(chip, &QPushButton::clicked, this, [this, action] {
@@ -528,7 +532,7 @@ void AdminAssistant::alert(const QString &text, const QString &action)
     toast->setText(QString(text).section('\n', 0, 0).remove(QStringLiteral("**")));
     toast->adjustSize();
     toast->resize(std::min(toast->width(), 360), toast->height());
-    toast->move(launcher->x() - toast->width() - 14, launcher->y() + (launcher->height() - toast->height()) / 2);
+    toast->move(host->width() - toast->width() - 26, launcher->geometry().bottom() + 16);
     toast->show();
     toast->raise();
     auto *fade = new QGraphicsOpacityEffect(toast);

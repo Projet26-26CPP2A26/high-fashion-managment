@@ -52,6 +52,7 @@ public:
     virtual QString searchHint() const = 0;
     virtual QString help() const = 0;
     virtual void setActive(bool active);
+    virtual void refreshData() = 0;
 
 signals:
     void sectionOpened(int index);

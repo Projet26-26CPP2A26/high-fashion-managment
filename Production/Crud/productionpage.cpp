@@ -73,6 +73,11 @@ QString ProductionPage::help() const
            "l'employé disponible le plus adapté.";
 }
 
+void ProductionPage::refreshData()
+{
+    reload();
+}
+
 void ProductionPage::setActive(bool active)
 {
     if (active)
