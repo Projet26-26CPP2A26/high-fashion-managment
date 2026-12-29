@@ -1,11 +1,3 @@
--- ============================================================================
--- AUREA - BASE D'INTEGRATION (modele physique commun de l'equipe)
--- Tables : clients, employees, commandes, production, necessite + materials (deja creee par 01_schema.sql)
--- Executer connecte en tant que IYED apres 01_schema.sql :  @03_integration.sql  (F5 dans SQL Developer)
--- Source des tables : AUREA_Atelier/oracle/01_schema.sql ; ici on ajoute sequence + declencheur par table
--- (Oracle 11g : pas de colonne IDENTITY). necessite a une cle composee : pas de sequence.
--- ============================================================================
-
 CREATE TABLE clients (
   id          NUMBER(10)          NOT NULL,
   nom         VARCHAR2(200 CHAR)  NOT NULL,

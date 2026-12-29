@@ -1,8 +1,3 @@
--- ============================================================================
--- AUREA - DONNEES D'EXEMPLE pour la base d'integration (clients, employes, commandes, production, necessite)
--- A executer apres 01_schema.sql et 03_integration.sql, connecte en tant que IYED (F5 dans SQL Developer).
--- Les id sont generes par les sequences ; les matieres sont retrouvees par leur lot (materials doit contenir les 8 exemples).
--- ============================================================================
 DECLARE
   c1 NUMBER; c2 NUMBER; c3 NUMBER;
   e1 NUMBER; e2 NUMBER; e3 NUMBER;
