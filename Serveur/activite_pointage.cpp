@@ -18,7 +18,6 @@ QString minute(const QDateTime &t)
     return t.time().toString(QStringLiteral("HH:mm"));
 }
 
-// Une journée reconstituée à partir des passages enregistrés.
 class Journee {
 public:
     QDateTime arrivee, depart;
@@ -79,7 +78,6 @@ void Activite::enregistrerBadges(Operations &ops)
     ops.ajouter("badges.scanner", Acces::Admin, true, [this](const Appelant &, const QJsonObject &o) {
         return scan(BadgeService::normalize(o.value("uid").toString()));
     });
-    // L'employé présente son propre badge pour quitter le bureau.
     ops.ajouter("seances.badge", Acces::Employe, true, [this](const Appelant &a, const QJsonObject &o) {
         const QString uid = BadgeService::normalize(o.value("uid").toString());
         if (uid.isEmpty()
@@ -110,7 +108,6 @@ bool Activite::present(int employe, int *secondes)
     return q.value(0).toString() == kArrivee;
 }
 
-// Enregistre une entrée ou une sortie, sauf si la personne est déjà dans cet état.
 bool Activite::passer(int employe, bool arrivee, const QString &origine)
 {
     if (present(employe) == arrivee) {
@@ -131,7 +128,6 @@ void Activite::pointer(int employe, bool arrivee, const QString &origine, const 
     passage(employe, q.next() ? q.value(0).toString() : QString(), origine == kLigne ? kLigne : kBadge, sens, {}, le);
 }
 
-// Départ fait pendant une coupure, connu seulement plus tard : il prend sa place parmi les passages du jour.
 void Activite::partir(int employe, const QDateTime &le, const QDateTime &seanceSuivante)
 {
     const QDateTime demain(le.date().addDays(1), QTime(0, 0));
@@ -192,7 +188,6 @@ Resultat Activite::pointages()
         int pause = 0;
     };
     QMap<QPair<QDate, int>, Ligne> jours;
-    // Passages d'avant la mise en réseau : aucune ligne de pointage n'existe pour ces journées.
     QMap<QPair<QDate, int>, QPair<QString, Journee>> anciens;
     QSqlQuery q = Base::executer(
         QStringLiteral("SELECT s.employee_id, e.name, s.sens, s.date_scan FROM badge_scans s "
@@ -250,7 +245,6 @@ Resultat Activite::corriger(const QJsonObject &args)
     if (arrivee.secsTo(depart) <= pause * 60) {
         throw Refus(Erreur::Invalide, QStringLiteral("Le départ doit suivre l'arrivée et la pause."));
     }
-    // Une sortie enregistrée plus tard que la correction la contredirait.
     Base::executer(QStringLiteral("DELETE FROM badge_scans WHERE employee_id = ? AND sens = 'DEPART' "
                                   "AND date_scan >= ? AND date_scan < ?"),
         {employe, QDateTime(jour, depart), QDateTime(jour.addDays(1), QTime(0, 0))});

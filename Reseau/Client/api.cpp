@@ -116,7 +116,6 @@ Reponse Api::envoyer(const QString &operation, const QJsonObject &args, const QS
             return horsLigne();
         }
     } else {
-        // Pièce jointe : la fenêtre reste vivante, sans accepter de clic, le temps qu'un Wi-Fi lent l'envoie.
         QElapsedTimer duree;
         duree.start();
         bool fini = false;
@@ -158,7 +157,6 @@ Reponse Api::appeler(const QString &operation, const QJsonObject &args)
     return r;
 }
 
-// Le même enregistrement, redemandé après une réponse perdue, garde son numéro : le serveur ne le fait pas deux fois.
 QString Api::numeroter(const QString &operation, const QJsonObject &args, bool *deja)
 {
     const QDateTime limite = QDateTime::currentDateTimeUtc().addSecs(-60 * kDouteMinutes);

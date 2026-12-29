@@ -832,7 +832,6 @@ QJsonObject EmployeeDesk::message() const
     return args;
 }
 
-// Les totaux partent au serveur sans bloquer l'écran ; s'il est injoignable, ils restent sur ce poste.
 void EmployeeDesk::save()
 {
     m_sinceSave = 0;
@@ -875,7 +874,6 @@ void EmployeeDesk::save()
     });
 }
 
-// Vide : le texte habituel revient.
 void EmployeeDesk::showProblem(const QString &text)
 {
     m_notice->setText(!text.isEmpty()
@@ -1080,7 +1078,6 @@ void EmployeeDesk::expel()
 
 void EmployeeDesk::closeEvent(QCloseEvent *event)
 {
-    // Sans serveur, le badge ne peut pas être vérifié : la sortie se fait alors comme sans lecteur.
     if (!m_finished && m_byBadge && Api::instance().enLigne() && BadgeLink::instance().state() == BadgeLink::On) {
         event->ignore();
         QTimer::singleShot(0, this, &EmployeeDesk::askBadge);

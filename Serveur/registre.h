@@ -3,7 +3,6 @@
 
 class Comptes;
 
-// Chaque module déclare ici les opérations que les postes peuvent demander.
 namespace Registre {
 void employes(Operations &operations, Comptes &comptes);
 void clients(Operations &operations);

@@ -2,7 +2,6 @@
 #include "protocole.h"
 #include <exception>
 
-// Refus normal d'une opération (donnée invalide, conflit…), à distinguer d'une panne.
 class Refus : public std::exception {
 public:
     Erreur erreur;

@@ -129,7 +129,6 @@ ReviewBoard::ReviewBoard(ActivityBoard &board, QWidget *parent)
             Fx::toast(window(), QStringLiteral("Fichier illisible. ") + m_board.store().error());
             return;
         }
-        // Copie temporaire, ouverte avec le programme habituel du poste.
         const QString folder = QDir::temp().filePath(QStringLiteral("aurea-depots/%1").arg(m_current.attachment));
         QDir().mkpath(folder);
         QFile file(QDir(folder).filePath(QFileInfo(name).fileName()));

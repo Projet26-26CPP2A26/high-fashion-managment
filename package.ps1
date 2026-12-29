@@ -1,5 +1,4 @@
-﻿# Fabrique dist\AUREA-Client : le dossier à copier sur chaque PC, sans Qt ni Oracle à installer.
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $settings = Join-Path $root 'aurea.client.ini'
 $build = Join-Path $root 'build\client'

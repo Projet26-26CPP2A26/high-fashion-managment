@@ -13,7 +13,6 @@ function New-Password {
     return 'A' + -join ($random | ForEach-Object { $letters[$_ % $letters.Length] })
 }
 
-# Garde la partie [serveur] du fichier s'il y en a une. preparee=oui n'est écrit qu'à la fin.
 function Save-Settings([string]$ready) {
     $kept = @()
     $inside = $false
@@ -44,12 +43,10 @@ try {
         if ($try -ge 4) { throw 'mot de passe refusé 4 fois. Relancez ce script plus tard, Oracle finit par bloquer le compte.' }
         Write-Host 'Mot de passe refusé par Oracle, recommencez.' -ForegroundColor Red
     }
-    # Une base INTEGRATION déjà remplie est gardée : seules les tables du mode multi-utilisateur y sont ajoutées.
     $exists = -not $Test -and (Test-Row 'system' $system "SELECT 'DEJA_LA' FROM dba_users WHERE username = 'INTEGRATION';")
     if ($exists) {
         Write-Host 'La base INTEGRATION existe déjà : ses données sont gardées.'
         $password = $null
-        # Un essai précédent interrompu a déjà enregistré le mot de passe.
         if ((Test-Path $settings) -and [IO.File]::ReadAllText($settings) -match '(?m)^motdepasse="([A-Za-z0-9]+)"') {
             if (Test-Oracle $account $Matches[1]) { $password = $Matches[1] }
         }

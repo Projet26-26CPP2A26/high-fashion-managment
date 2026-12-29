@@ -1,5 +1,4 @@
-﻿# Écrit un fichier que seul l'utilisateur Windows actuel peut lire.
-function Set-PrivateFile([string]$path, [string[]]$lines) {
+﻿function Set-PrivateFile([string]$path, [string[]]$lines) {
     if (-not (Test-Path $path)) { New-Item -ItemType File $path | Out-Null }
     Protect-File $path
     [IO.File]::WriteAllLines($path, $lines, (New-Object Text.UTF8Encoding $false))

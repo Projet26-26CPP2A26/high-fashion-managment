@@ -108,7 +108,6 @@ void Registre::clients(Operations &ops)
             {id, c.getNom(), c.getMail(), c.getTel(), c.getNaissance(), c.getMensuration(), c.getCategorie()});
         return Resultat::reussi(QJsonObject{{"id", id}}, kSujet);
     });
-    // Client créé pendant la saisie d'une commande : seul le nom est obligatoire.
     ops.ajouter("clients.creerRapide", Acces::Admin, true, [](const Appelant &, const QJsonObject &o) {
         const QString nom = o.value("nom").toString().trimmed(), mail = o.value("mail").toString().trimmed();
         if (nom.isEmpty() || nom.size() > 100 || mail.size() > 180) {

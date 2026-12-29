@@ -189,7 +189,6 @@ private slots:
         QCOMPARE(seance(anna).value("travail").toInt(), 600);
         QVERIFY(seance(anna).value("enLigne").toBool());
         QCOMPARE(BaseDeTest::compter("seances_travail", "employee_id = ?", {anna}), 1);
-        // Un envoi en retard ne fait jamais reculer le total.
         faire("seances.enregistrer", a, {{"id", id}, {"etat", "Actif"}, {"travail", 300}});
         QCOMPARE(seance(anna).value("travail").toInt(), 600);
     }
@@ -215,7 +214,6 @@ private slots:
         QVERIFY(s.value("enLigne").toBool());
     }
 
-    // Coupure plus longue que la connexion : le poste rend ses heures à la réouverture.
     void repriseApresCoupureLongue()
     {
         const Appelant a = employe(anna, 710);
@@ -228,7 +226,6 @@ private slots:
         QVERIFY2(r.ok(), qPrintable(r.message));
         QCOMPARE(r.donnees.toObject().value("travailAvant").toInt(), 3500);
         QCOMPARE(BaseDeTest::compter("seances_travail", "id = ? AND fin IS NOT NULL", {id}), 1);
-        // Les heures d'un collègue ne se modifient pas ainsi.
         faire("seances.ouvrir", employe(brice), {{"reprise", QJsonObject{{"id", id}, {"travail", 3600}}}});
         QCOMPARE(BaseDeTest::compter("seances_travail", "id = ? AND travail = 3500", {id}), 1);
     }
@@ -242,7 +239,6 @@ private slots:
         const Resultat refus = faire("seances.ouvrir", maison);
         QCOMPARE(refus.erreur, Erreur::Conflit);
         QCOMPARE(refus.message, QStringLiteral("Votre journée est déjà ouverte sur un autre poste."));
-        // Le premier poste disparaît : le second prend la suite, l'ancienne séance est close.
         branches.remove(bureau.connexion);
         horloge = horloge.addSecs(300);
         QVERIFY(faire("seances.ouvrir", maison).ok());
@@ -252,12 +248,10 @@ private slots:
         const Resultat retour = faire("seances.enregistrer", bureau, {{"id", id}, {"etat", "Actif"}, {"travail", 5000}});
         QVERIFY(retour.ok());
         QVERIFY(retour.donnees.toObject().value("terminee").toBool());
-        // Les heures du premier poste comptent, mais pas au-delà du début de la nouvelle séance.
         QCOMPARE(BaseDeTest::compter("seances_travail", "id = ? AND travail = 300", {id}), 1);
         QCOMPARE(BaseDeTest::compter("seances_travail", "employee_id = ? AND fin IS NULL", {anna}), 1);
     }
 
-    // Coupure sur un poste, journée reprise sur un autre, puis retour sur le premier.
     void repriseApresUnAutrePoste()
     {
         const Appelant bureau = employe(anna, 701), maison = employe(anna, 702);
@@ -277,7 +271,6 @@ private slots:
         QCOMPARE(r.donnees.toObject().value("travailAvant").toInt(), 2900 + 1800);
     }
 
-    // Journée terminée pendant une coupure : le départ, la raison et le travail arrivent à la connexion suivante.
     void finDeJourneePendantUneCoupure()
     {
         const Appelant a = employe(anna, 710);
@@ -296,12 +289,10 @@ private slots:
         QCOMPARE(BaseDeTest::compter("seances_travail", "id = ? AND motif_fin = 'Fin de journée' AND travail = 25200", {id}), 1);
         QCOMPARE(BaseDeTest::compter("taches_employe", "id = ? AND passe = 4000", {tache}), 1);
         QCOMPARE(BaseDeTest::compter("journal", "employee_id = ? AND texte = 'Début de pause'", {anna}), 1);
-        // Le nouveau jour commence par une nouvelle arrivée.
         QCOMPARE(BaseDeTest::compter("badge_scans", "employee_id = ? AND sens = 'ARRIVEE'", {anna}), 2);
         QCOMPARE(BaseDeTest::compter("badge_scans", "employee_id = ? AND sens = 'DEPART'", {anna}), 1);
     }
 
-    // Départ hors ligne puis retour le même jour : l'absence n'est pas comptée comme du temps de présence.
     void departHorsLignePuisRetour()
     {
         const int id = ouvrir(employe(anna, 710)).value("id").toInt();
@@ -420,7 +411,6 @@ private slots:
         }
     }
 
-    // Deux vrais clients, un vrai serveur chiffré, la vraie base d'essai.
     void depotVuParAdmin()
     {
         const int tache = nouvelleTache(anna);

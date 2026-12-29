@@ -203,7 +203,6 @@ private slots:
         QVERIFY(comptes->identifier(jeton(entrer("patronne", secret))).compte);
     }
 
-    // Mot de passe d'un administrateur oublié : remplacé depuis le PC serveur.
     void motDePasseRemplaceSurLeServeur()
     {
         const Resultat avant = entrer("patronne", secret);

@@ -12,7 +12,6 @@
 #include <atomic>
 #include <memory>
 
-// Lance un vrai serveur chiffré dans son propre fil, comme sur un autre PC.
 class ServeurDeTest {
 public:
     Operations operations;
@@ -91,7 +90,6 @@ private:
     quint16 m_https = 0, m_wss = 0;
 };
 
-// Relais réseau qui peut perdre une réponse, comme un câble débranché au mauvais moment.
 class Relais {
 public:
     std::atomic_bool perdreLaReponse{false};

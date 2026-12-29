@@ -1,7 +1,6 @@
 #pragma once
 #include <QDateTime>
 
-// L'heure du serveur. Sur un poste, l'écart avec l'horloge locale est corrigé à chaque connexion.
 namespace Horloge {
 inline qint64 ecart = 0;
 

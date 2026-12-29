@@ -1,4 +1,3 @@
-// Conduit la vraie application d'après un scénario, un ordre par ligne : AUREA_PILOTE=fichier.
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
@@ -40,7 +39,6 @@ QWidget *fenetre()
     if (QWidget *menu = QApplication::activePopupWidget()) {
         return menu;
     }
-    // Les fenêtres de saisie d'AUREA sont posées dans la page : la dernière est au-dessus.
     QWidget *dessus = choix;
     for (QDialog *d : choix ? choix->findChildren<QDialog *>("aureaDialog") : QList<QDialog *>()) {
         dessus = d->isVisible() ? d : dessus;
@@ -85,7 +83,6 @@ QStringList textes(QWidget *w)
     return liste;
 }
 
-// Vrai quand l'ordre est fini ; faux pour réessayer un peu plus tard.
 bool executer(const QString &ordre)
 {
     const QString verbe = ordre.section(' ', 0, 0), reste = ordre.section(' ', 1);
@@ -185,7 +182,6 @@ void avancer()
         return;
     }
     const QString ordre = ordres.first();
-    // Le prochain tour est prévu avant l'action : une fenêtre modale ne bloque pas le pilote.
     QTimer::singleShot(120, qApp, avancer);
     if (executer(ordre)) {
         ordres.removeFirst();

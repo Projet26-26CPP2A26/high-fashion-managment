@@ -33,7 +33,6 @@ SecretLabel::SecretLabel()
 
 void SecretLabel::montrer(const QString &secret)
 {
-    // Vide : la première réponse du serveur s'est perdue, et il ne garde jamais un mot de passe.
     setText(secret.isEmpty()
             ? QStringLiteral("C'est fait, mais le mot de passe temporaire s'est perdu avec la connexion. Cliquez sur "
                              "« Nouveau mot de passe » pour en obtenir un autre.")

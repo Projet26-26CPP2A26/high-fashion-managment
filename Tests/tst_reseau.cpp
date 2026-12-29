@@ -317,7 +317,6 @@ private slots:
         QCOMPARE(r.donnees.toInt(), 1);
     }
 
-    // Les deux réponses se perdent : l'écran annonce une coupure, puis la personne clique à nouveau.
     void secondClicApresReponsePerdue()
     {
         ServeurDeTest hote;
@@ -358,13 +357,11 @@ private slots:
         QVERIFY2(r.ok, qPrintable(r.message));
         QCOMPARE(appels.load(), 1);
         QCOMPARE(dejaFait.size(), 1);
-        // Une fois la réponse reçue, le même mouvement demandé encore est bien un nouveau mouvement.
         QVERIFY(api.appeler("matieres.mouvement", args).ok);
         QCOMPARE(appels.load(), 2);
         QCOMPARE(dejaFait.size(), 1);
     }
 
-    // Le réseau se tait sans se fermer : la coupure est reconnue vite, sans figer l'écran longtemps.
     void reseauMuet()
     {
         ServeurDeTest hote;

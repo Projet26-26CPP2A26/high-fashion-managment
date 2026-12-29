@@ -46,7 +46,6 @@ void ModulePage::recharger()
     if (!isVisible()) {
         return;
     }
-    // Une liste rechargée sous une fenêtre de saisie ouverte ferait perdre la ligne en cours.
     if (DialogSkin::opened()) {
         m_attente.start(500);
         return;

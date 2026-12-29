@@ -4,14 +4,12 @@
 #include <QString>
 #include <QVector>
 
-// Badges et pointages au lecteur : le serveur décide, ce poste transmet et affiche.
 class BadgeService : public QObject {
     Q_OBJECT
 public:
     using QObject::QObject;
     static QString normalize(const QString &uid);
     static QString plain(const QString &text, int length);
-    // Badge du responsable RH, vide s'il n'y en a pas.
     static QString admin();
 
     bool ready();

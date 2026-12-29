@@ -42,7 +42,6 @@ public:
         return m_presence;
     }
 
-    // Annonce à tous les postes concernés ce qui vient de changer.
     void diffuser(const Resultat &resultat);
     void notifier(int compte, const QJsonObject &notification);
     void couper(int compte, const QString &raison, int sauf = 0);

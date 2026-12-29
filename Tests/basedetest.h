@@ -4,7 +4,6 @@
 #include <QDir>
 #include <QTest>
 
-// N'ouvre que la base réservée aux essais, jamais la vraie.
 namespace BaseDeTest {
 inline QString fichier()
 {

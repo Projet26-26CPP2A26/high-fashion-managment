@@ -8,7 +8,6 @@ class QListWidget;
 class QPlainTextEdit;
 class QPushButton;
 
-// Les demandes de l'employé : en envoyer une, suivre les réponses.
 class DemandeDialog : public QDialog {
 public:
     explicit DemandeDialog(QWidget *parent = nullptr);

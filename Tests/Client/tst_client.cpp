@@ -30,7 +30,6 @@ QByteArray image(const QString &operation)
 }
 }
 
-// L'administrateur utilise l'Api de l'application ; l'employé a la sienne, comme sur un autre PC.
 class TestClient : public QObject {
     Q_OBJECT
     VraiServeur serveur;
@@ -49,7 +48,6 @@ class TestClient : public QObject {
         e.setHired(QDate(2021, 3, 1));
         return equipe.addEmployee(e) ? e : Employee();
     }
-    // Compte prêt à l'emploi : le mot de passe temporaire est déjà remplacé.
     QString creerCompte(int employe, const QString &login)
     {
         QJsonObject compte;
@@ -144,7 +142,6 @@ private slots:
 
     void journeeDeTravail()
     {
-        // L'application devient le poste de l'employé, puis redevient celui du responsable.
         QVERIFY(equipe.assign(clara.id(), QStringLiteral("Col brodé"), clara.specialty(), 0, 90));
         Api &api = Api::instance();
         QVERIFY(connecter(api, identifiant, secret).ok);
@@ -198,7 +195,6 @@ private slots:
         QVERIFY(Appels::faire("demandes.decider", {{"id", demandes.first().id}, {"accepte", true}, {"reponse", ""}}));
     }
 
-    // La journée se termine pendant une coupure : tout est rendu à la connexion suivante.
     void finHorsLigne()
     {
         const Employee lea = creerEmploye(QStringLiteral("Léa Coupure"));
@@ -232,7 +228,6 @@ private slots:
         QVERIFY2(badges.assign("DE AD BE 01", clara.id()), qPrintable(badges.error()));
         QCOMPARE(badges.badgeOf(clara.id()), BadgeService::normalize("DE AD BE 01"));
         QVERIFY(badges.holders().contains(clara.id()));
-        // Clara vient d'ouvrir sa journée : deux passages en moins de cinq secondes n'en font qu'un.
         QTest::qWait(5500);
         const QString depart = badges.receive("BADGE:DEADBE01");
         QVERIFY2(depart.startsWith("OUT;"), qPrintable(depart));
@@ -368,7 +363,6 @@ private slots:
                     QString::number(kOperations)});
             postes << p;
         }
-        // Le responsable répond aux demandes et bouge le stock pendant que les cinq postes travaillent.
         const int attendues = kPostes * kOperations / 2;
         int decidees = 0, mouvements = 0;
         QHash<QString, int> acceptees, refusees;

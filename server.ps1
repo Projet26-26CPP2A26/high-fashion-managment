@@ -1,5 +1,4 @@
-﻿# Prépare puis lance le serveur AUREA. Relançable : ce qui est déjà prêt est gardé.
-param([switch]$Preparer, [string]$MotDePasse)
+﻿param([switch]$Preparer, [string]$MotDePasse)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $settings = Join-Path $root 'serveur.local.ini'
@@ -21,7 +20,6 @@ function Get-Address {
     return '127.0.0.1'
 }
 
-# Réponse du serveur sans son journal : Windows PowerShell prendrait celui-ci pour une erreur.
 function Read-Server([string]$option) {
     $ErrorActionPreference = 'Continue'
     return (& $exe --config $settings $option 2>$null) -join "`n"

@@ -8,7 +8,6 @@ class QLineEdit;
 class QPushButton;
 class QTableWidget;
 
-// Demandes des employés, côté responsable RH : lire, accepter ou refuser.
 class DemandesBoard : public QWidget {
     Q_OBJECT
 public:

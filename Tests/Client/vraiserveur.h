@@ -5,7 +5,6 @@
 #include <QProcess>
 #include <QSettings>
 
-// Lance AUREA_Server.exe sur ce PC, avec la base réservée aux essais.
 class VraiServeur {
 public:
     static constexpr const char *Admin = "essai.client.admin", *Secret = "Essai-local-2026";

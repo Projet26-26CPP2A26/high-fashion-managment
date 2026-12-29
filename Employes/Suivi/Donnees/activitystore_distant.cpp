@@ -77,7 +77,6 @@ QJsonObject ActivityStore::totals(const WorkSession &s)
 
 bool ActivityStore::start(WorkSession &session, DayStart *day)
 {
-    // Travail gardé sur ce poste si le serveur était injoignable à la fin de la séance précédente.
     QSettings local;
     const QString cle = QStringLiteral("reprise/") + session.name;
     const QJsonObject reprise = QJsonObject::fromVariantMap(local.value(cle).toMap());
@@ -161,7 +160,6 @@ QVector<WorkSession> ActivityStore::sessions(const QDate &day)
     for (const QJsonValue &v : lignes) {
         WorkSession s = seanceDe(v.toObject());
         if (s.online && !s.ended()) {
-            // Entre deux envois du poste, le compteur en cours continue d'avancer à l'écran.
             const int depuis = std::clamp(int(s.lastSeen.secsTo(maintenant)), 0, kProjectionMax);
             int &compteur = s.state == QStringLiteral("En pause") ? s.pause
                 : s.state == QStringLiteral("Inactif")            ? s.idle

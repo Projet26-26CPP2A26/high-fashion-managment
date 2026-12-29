@@ -49,7 +49,6 @@ Resultat Activite::ouvrir(const Appelant &appelant, const QJsonObject &args)
     const QDateTime maintenant = heure();
     const QSet<int> ouvertes = connexions();
 
-    // Heures comptées pendant une coupure plus longue que la connexion, gardées par le poste.
     const QJsonObject reprise = args.value("reprise").toObject();
     QSqlQuery q = Base::executer(
         QStringLiteral("SELECT id, vue FROM seances_travail WHERE employee_id = ? AND fin IS NULL"),
@@ -104,7 +103,6 @@ Resultat Activite::ouvrir(const Appelant &appelant, const QJsonObject &args)
     return resultat;
 }
 
-// Les compteurs arrivent en totaux : rejouer un envoi, ou en perdre un, ne fausse jamais les heures.
 void Activite::cumuler(int seance, int plafond, const QJsonObject &args)
 {
     const auto total = [&](const char *nom) {
@@ -128,8 +126,6 @@ bool Activite::avancerTache(int employe, int plafond, const QJsonObject &args)
     return true;
 }
 
-// Travail fait pendant une coupure et remis plus tard, même si la journée a été reprise ailleurs entre-temps.
-// Il ne dépasse jamais le début de la séance suivante : aucune heure n'est comptée deux fois.
 void Activite::rattraper(int employe, const QJsonObject &args)
 {
     const int id = args.value("id").toInt();
@@ -230,7 +226,6 @@ Resultat Activite::sauver(const Appelant &appelant, const QJsonObject &args, boo
     return r;
 }
 
-// Lignes de journal écrites pendant une coupure ; un second envoi ne les double pas.
 bool Activite::noterRetard(int employe, const QDateTime &debut, const QJsonArray &notes)
 {
     bool ajout = false;
