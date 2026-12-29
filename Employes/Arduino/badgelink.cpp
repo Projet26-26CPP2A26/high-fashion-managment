@@ -54,6 +54,7 @@ bool BadgeLink::connectSerial(const QString &port)
         setState(Error, QStringLiteral("Connexion impossible : ") + m_serial.errorString());
         return false;
     }
+    m_serial.setDataTerminalReady(true);
     setState(On, QStringLiteral("Connectée sur ") + port);
     return true;
 }

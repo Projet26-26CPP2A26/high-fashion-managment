@@ -25,6 +25,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QLocalServer>
+#include <QLocalSocket>
 #include <QLocale>
 #include <QPointer>
 #include <QProcess>
@@ -94,6 +95,16 @@ int main(int argc, char *argv[])
     QLocalServer::removeServer(QStringLiteral("AUREA_integration_app"));
     QLocalServer alive;
     alive.listen(QStringLiteral("AUREA_integration_app"));
+    QLocalServer portRelease;
+    portRelease.listen(QStringLiteral("AUREA_app"));
+    for (QLocalServer *server : { &alive, &portRelease }) {
+        QObject::connect(server, &QLocalServer::newConnection, server, [server] {
+            while (QLocalSocket *socket = server->nextPendingConnection()) {
+                QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+                socket->disconnectFromServer();
+            }
+        });
+    }
     QProcess::startDetached(
         QCoreApplication::applicationFilePath(), {QStringLiteral("--watch")}, QDir::currentPath());
     QString pendingBadge = parser.value("badge");

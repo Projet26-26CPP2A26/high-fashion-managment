@@ -80,7 +80,10 @@ try {
         } elseif (-not (Test-Path $sent) -or (Get-Item $hex).LastWriteTime -gt (Get-Item $sent).LastWriteTime) {
             if ((Get-OpenApp).Count) { throw 'fermez AUREA pour téléverser le nouveau programme Arduino.' }
             Stop-Watcher
+            $release = 1..8 | ForEach-Object { New-Object IO.Pipes.NamedPipeServerStream('AUREA_app', 'InOut', 254, 'Byte', 'Asynchronous') }
+            Start-Sleep 4
             & $cli upload -p $port -b arduino:avr:uno --input-dir (Split-Path $hex) $sketch | Out-Null
+            $release | ForEach-Object { $_.Dispose() }
             if ($LASTEXITCODE) { throw "le téléversement sur $port a échoué (port occupé ?)." }
             Set-Content $sent $port
             Write-Host "     Programme téléversé sur $port."
